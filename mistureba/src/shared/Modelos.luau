@@ -859,11 +859,7 @@ local function auraCarregada(modelo: Model, corpo: BasePart, id: string)
 		coluna.LockedToPart = false
 		coluna.Parent = corpo
 		local titulos = { lendario = "LENDÁRIA!", mitico = "MÍTICA!!", secreto = "SECRETA!!!" }
-		placa(
-			corpo,
-			{ { texto = titulos[def.raridade] or info.nome, cor = cor, tamanho = 26 } },
-			tamanho.Y / 2 + 1.2
-		)
+		placa(corpo, { { texto = titulos[def.raridade] or info.nome, cor = cor, tamanho = 26 } }, tamanho.Y / 2 + 1.2)
 	end
 end
 
