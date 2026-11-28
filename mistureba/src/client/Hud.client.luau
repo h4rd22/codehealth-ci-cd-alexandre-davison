@@ -405,6 +405,9 @@ type EstadoTela = {
 	rastros: { [string]: boolean },
 	rastro: string?,
 	multiplicador: number?,
+	horaDaMistura: number?,
+	pacoteInicial: boolean?,
+	premium: boolean?,
 }
 
 local estado: EstadoTela? = nil
@@ -802,7 +805,22 @@ local function desenharBasePainel()
 	rotulo(cartaoRenascer, {
 		Size = UDim2.new(1, -250, 0, 34),
 		Position = UDim2.fromOffset(14, 38),
-		Text = string.format("Começa do zero, mas ganha +%d%% de moedas para sempre.", bonusNovo),
+		Text = string.format(
+			"Começa do zero, mas ganha +%d%% de moedas para sempre e um Ovo do Renascimento.%s",
+			bonusNovo,
+			(function()
+				for _, premio in Config.Renascer.rastros do
+					if premio.vezes > estado.renascimentos then
+						for _, r in Config.Rastros do
+							if r.id == premio.rastro then
+								return string.format(" Rastro %s no %dº!", r.nome, premio.vezes)
+							end
+						end
+					end
+				end
+				return ""
+			end)()
+		),
 		TextWrapped = true,
 		TextColor3 = Color3.fromRGB(210, 210, 235),
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -1026,6 +1044,76 @@ end
 local painelLoja, rolagemLoja = novoPainel("Loja", COR_VERDE)
 lista(rolagemLoja)
 
+-- Janela para escolher quem vai ganhar o presente (só jogadores deste servidor)
+local janelaPresente = Instance.new("Frame")
+janelaPresente.AnchorPoint = Vector2.new(0.5, 0.5)
+janelaPresente.Position = UDim2.fromScale(0.5, 0.5)
+janelaPresente.Size = UDim2.fromOffset(380, 360)
+janelaPresente.BackgroundColor3 = COR_FUNDO
+janelaPresente.Visible = false
+janelaPresente.ZIndex = 20
+cantos(janelaPresente, 16)
+borda(janelaPresente, Color3.fromRGB(230, 90, 190), 4)
+janelaPresente.Parent = tela
+local tituloPresente = rotulo(janelaPresente, {
+	Size = UDim2.new(1, -20, 0, 36),
+	Position = UDim2.fromOffset(10, 8),
+	Text = "Para quem?",
+	ZIndex = 21,
+})
+local listaPresente = Instance.new("ScrollingFrame")
+listaPresente.Position = UDim2.fromOffset(12, 52)
+listaPresente.Size = UDim2.new(1, -24, 1, -116)
+listaPresente.BackgroundTransparency = 1
+listaPresente.BorderSizePixel = 0
+listaPresente.AutomaticCanvasSize = Enum.AutomaticSize.Y
+listaPresente.CanvasSize = UDim2.new()
+listaPresente.ScrollBarThickness = 6
+listaPresente.ZIndex = 21
+listaPresente.Parent = janelaPresente
+lista(listaPresente, 6)
+local fecharPresente = botao(janelaPresente, "Cancelar", COR_VERMELHO, {
+	Size = UDim2.fromOffset(160, 44),
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -10),
+	ZIndex = 21,
+})
+fecharPresente.MouseButton1Click:Connect(function()
+	janelaPresente.Visible = false
+end)
+
+local function escolherAmigo(chave: string, nome: string)
+	for _, filho in listaPresente:GetChildren() do
+		if filho:IsA("GuiButton") or filho:IsA("TextLabel") then
+			filho:Destroy()
+		end
+	end
+	tituloPresente.Text = nome .. ": para quem?"
+	local algum = false
+	for _, outro in Players:GetPlayers() do
+		if outro ~= jogador then
+			algum = true
+			local b = botao(listaPresente, outro.DisplayName, Color3.fromRGB(230, 90, 190), {
+				Size = UDim2.new(1, -10, 0, 46),
+				ZIndex = 22,
+			})
+			b.MouseButton1Click:Connect(function()
+				janelaPresente.Visible = false
+				ev("Presentear"):FireServer(outro.UserId, chave)
+			end)
+		end
+	end
+	if not algum then
+		rotulo(listaPresente, {
+			Size = UDim2.new(1, -10, 0, 60),
+			Text = "Ninguém mais no servidor. Chame um amigo com o botão CONVIDAR!",
+			TextWrapped = true,
+			ZIndex = 22,
+		})
+	end
+	janelaPresente.Visible = true
+end
+
 local function itemLoja(
 	ordem: number,
 	nome: string,
@@ -1065,10 +1153,17 @@ local function itemLoja(
 		Size = UDim2.fromOffset(190, 50),
 		Position = UDim2.new(1, -200, 0, 16),
 	})
+	local ehPresente = (Config.Produtos :: any)[chave] ~= nil and (Config.Produtos :: any)[chave].passe ~= nil
 	local function atualizar()
 		if id == 0 then
 			b.Text = "Em breve"
 			b.BackgroundColor3 = Color3.fromRGB(110, 110, 120)
+		elseif chave == "pacote" and estado and estado.pacoteInicial then
+			b.Text = "Você já tem!"
+			b.BackgroundColor3 = COR_AZUL
+		elseif ehPresente then
+			b.Text = "Presentear " .. preco
+			b.BackgroundColor3 = Color3.fromRGB(230, 90, 190)
 		elseif ehPasse and estado and estado.passes[chave] then
 			b.Text = "Você tem!"
 			b.BackgroundColor3 = COR_AZUL
@@ -1083,6 +1178,13 @@ local function itemLoja(
 		if id == 0 or (ehPasse and estado and estado.passes[chave]) then
 			return
 		end
+		if chave == "pacote" and estado and estado.pacoteInicial then
+			return
+		end
+		if ehPresente then
+			escolherAmigo(chave, nome)
+			return
+		end
 		if ehPasse then
 			MarketplaceService:PromptGamePassPurchase(jogador, id)
 		else
@@ -1092,9 +1194,28 @@ local function itemLoja(
 end
 
 local ordemLoja = 1
+do
+	local p = Config.Produtos.pacote
+	itemLoja(
+		ordemLoja,
+		p.nome,
+		p.descricao,
+		p.preco,
+		p.id,
+		false,
+		"pacote",
+		"Ovo Arco-íris: " .. textoChances(Config.OvoArcoIrisPesos)
+	)
+	ordemLoja += 1
+end
 for _, chave in { "vip", "sortedupla", "mochila", "rapido", "cadeado", "basegrande" } do
 	local p = Config.Gamepasses[chave]
 	itemLoja(ordemLoja, p.nome, p.descricao, p.preco, p.id, true, chave, nil)
+	ordemLoja += 1
+end
+for _, chave in { "presentevip", "presentesorte" } do
+	local p = (Config.Produtos :: any)[chave]
+	itemLoja(ordemLoja, p.nome, p.descricao, p.preco, p.id, false, chave, nil)
 	ordemLoja += 1
 end
 for _, chave in { "pocao", "sorte", "ovoarcoiris", "presente", "moedas" } do
@@ -2056,6 +2177,11 @@ for i, r in Config.Rastros do
 			local usando = estado.rastro == r.id
 			acao.Text = if usando then "TIRAR" else "USAR"
 			acao.BackgroundColor3 = if usando then COR_VERMELHO else COR_AZUL
+		elseif r.especial then
+			acao.Text = if r.especial == "pacote"
+				then "Pacote Inicial"
+				else "Renasça " .. (string.match(r.especial, "%d+") or "") .. "x"
+			acao.BackgroundColor3 = Color3.fromRGB(110, 110, 120)
 		else
 			acao.Text = Util.numero(r.preco)
 			acao.BackgroundColor3 = if estado.moedas >= r.preco then COR_VERDE else Color3.fromRGB(110, 110, 120)
@@ -2125,7 +2251,8 @@ local function aplicarClima(id: string?)
 	end
 	bordaClima.Color = def.cor
 	local tinta = Color3.new(1, 1, 1):Lerp(def.cor, 0.18)
-	local saturacao = if def.id == "arcoiris" then 0.35 else 0.1
+	local colorido = def.id == "arcoiris" or def.id == "misturona"
+	local saturacao = if def.id == "misturona" then 0.45 elseif colorido then 0.35 else 0.1
 	TweenService:Create(corClima, info, { TintColor = tinta, Saturation = saturacao, Brightness = 0.03 }):Play()
 	if def.id == "estelar" then
 		-- noite, mas com luz suficiente para enxergar tudo
@@ -2137,7 +2264,7 @@ local function aplicarClima(id: string?)
 	else
 		TweenService:Create(Lighting, info, luzOriginal):Play()
 	end
-	if def.id == "arcoiris" then
+	if colorido then
 		particulasClima.Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 80, 80)),
 			ColorSequenceKeypoint.new(0.33, Color3.fromRGB(255, 230, 80)),
@@ -2148,7 +2275,16 @@ local function aplicarClima(id: string?)
 		particulasClima.Color = ColorSequence.new(def.cor, Color3.new(1, 1, 1))
 	end
 	local leve = estado ~= nil and estado.ajustes ~= nil and estado.ajustes.leve
-	particulasClima.Rate = (if def.id == "doces" then 60 else 35) * (if leve then 0.3 else 1)
+	local taxa = if def.id == "misturona" then 80 elseif def.id == "doces" then 60 else 35
+	particulasClima.Rate = taxa * (if leve then 0.3 else 1)
+	if def.id == "misturona" then
+		-- confete grande quando a Hora da Mistura começa
+		local escala = faixaClima:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
+		escala.Parent = faixaClima
+		escala.Scale = 1.8
+		TweenService:Create(escala, TweenInfo.new(0.8, Enum.EasingStyle.Elastic), { Scale = 1 }):Play()
+		particulasClima:Emit(if leve then 40 else 150)
+	end
 end
 
 local function mudarClima(id: string?, ate: number?, proximo: number?)
@@ -2189,8 +2325,20 @@ task.spawn(function()
 			descClima.Text = def.descricao
 			faixaClima.Size = UDim2.fromOffset(380, 52)
 		elseif climaProximo > 0 then
-			textoClima.Text = "Próximo clima em " .. relogio(climaProximo - t)
-			faixaClima.Size = UDim2.fromOffset(240, 28)
+			local texto = "Próximo clima em " .. relogio(climaProximo - t)
+			local hm = estado and estado.horaDaMistura
+			if hm and hm > t then
+				local falta = hm - t
+				local quando = if falta < 3600
+					then relogio(falta)
+					elseif falta < 86400 then string.format("%dh%02d", falta // 3600, (falta % 3600) // 60)
+					else string.format("%dd %dh", falta // 86400, (falta % 86400) // 3600)
+				texto ..= '   <font color="#ff6ec8">HORA DA MISTURA</font> em ' .. quando
+				faixaClima.Size = UDim2.fromOffset(440, 28)
+			else
+				faixaClima.Size = UDim2.fromOffset(240, 28)
+			end
+			textoClima.Text = texto
 			descClima.Text = ""
 		else
 			textoClima.Text = ""

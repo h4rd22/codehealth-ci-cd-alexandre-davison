@@ -46,6 +46,7 @@ local evPegarMissao = remote("PegarMissao")
 local evGirarRoleta = remote("GirarRoleta")
 local evComprarUpgrade = remote("ComprarUpgrade")
 local evRastro = remote("Rastro")
+local evPresentear = remote("Presentear")
 -- servidor -> tela
 local evEstado = remote("Estado")
 local evAviso = remote("Aviso")
@@ -78,6 +79,7 @@ type Estado = {
 	modelos: { [string]: Model }, -- vaga -> modelo na base
 	visual: Instance?, -- o que aparece em cima da cabeça
 	sujo: boolean, -- precisa mandar o estado para a tela
+	presenteAlvo: { userId: number, nome: string, passe: string, ate: number }?, -- presente de passe sendo comprado
 }
 
 local estados: { [Player]: Estado } = {}
@@ -99,6 +101,34 @@ local climaAtual: string? = nil
 local climaAte = 0
 -- no Studio o primeiro clima vem logo, para dar para testar
 local proximoClima = agora() + (if RunService:IsStudio() then 25 else Config.Climas.intervalo)
+
+-- Hora da Mistura: devolve início e fim do evento que está acontecendo ou do próximo
+local inicioDoServidor = agora()
+local function horaDaMistura(t: number): (number, number)
+	local hd = Config.HoraDaMistura
+	if RunService:IsStudio() and hd.testeNoStudio then
+		local inicio = inicioDoServidor + 40
+		if t < inicio + hd.duracao then
+			return inicio, inicio + hd.duracao
+		end
+	end
+	local melhor = math.huge
+	local hoje = (t // 86400) * 86400
+	for d = -1, 8 do
+		local dia = hoje + d * 86400
+		local semana = (os.date("!*t", dia) :: any).wday
+		for _, h in hd.horarios do
+			if h.diaSemana == semana then
+				local inicio = dia + h.hora * 3600 + (h.minuto or 0) * 60
+				if inicio + hd.duracao > t and inicio < melhor then
+					melhor = inicio
+				end
+			end
+		end
+	end
+	return melhor, melhor + hd.duracao
+end
+local avisouHoraDaMistura = 0
 
 local function aviso(jogador: Player, texto: string, cor: Color3?)
 	evAviso:FireClient(jogador, texto, cor or Color3.fromRGB(255, 255, 255))
@@ -182,6 +212,9 @@ local function multiplicadorRenda(jogador: Player, perfil: Dados.Perfil): number
 	m *= 1 + perfil.renascimentos * Config.Renascer.bonusPorRenascimento
 	m *= 1 + Util.bonusDex(contarDescobertas(perfil))
 	m *= 1 + Util.efeitoUpgrade(perfil.upgrades, "renda")
+	if jogador.MembershipType == Enum.MembershipType.Premium then
+		m *= 1 + Config.PremiumBonus
+	end
 	return m
 end
 
@@ -1064,6 +1097,26 @@ local function entrar(jogador: Player)
 	task.delay(4, function()
 		if estados[jogador] then
 			boasVindas(jogador, perfil)
+			if jogador.MembershipType == Enum.MembershipType.Premium then
+				aviso(jogador, "Bônus Premium: +10% de moedas!", Color3.fromRGB(255, 220, 120))
+			end
+			local chegou = Dados.receberPresentes(jogador)
+			if #chegou > 0 then
+				for _, item in chegou do
+					local nomePasse = Config.Gamepasses[item.passe].nome
+					aviso(
+						jogador,
+						item.de .. " te deu de presente: " .. nomePasse .. "!",
+						Color3.fromRGB(255, 150, 230)
+					)
+				end
+				Loja.avisarMudanca(jogador)
+				Dados.salvar(jogador, false)
+				local e = estados[jogador]
+				if e then
+					e.sujo = true
+				end
+			end
 		end
 	end)
 	desenharBase(jogador)
@@ -1396,6 +1449,31 @@ evRenascer.OnServerEvent:Connect(function(jogador)
 	perfil.melhorias = 0
 	perfil.renascimentos += 1
 	desenharBase(jogador)
+	-- prêmios do renascimento: um ovo para recomeçar bem e rastros exclusivos
+	task.delay(1.5, function()
+		if estados[jogador] and Dados.obter(jogador) == perfil then
+			aviso(jogador, "Prêmio do renascimento: um Ovo do Renascimento!", Color3.fromRGB(255, 120, 255))
+			darCriatura(
+				jogador,
+				sortearCriatura(Util.sortearPeso(Config.Renascer.ovoPesos, rng), true, jogador, true),
+				true
+			)
+		end
+	end)
+	local idRastro: string? = nil
+	for _, premio in Config.Renascer.rastros do
+		if premio.vezes == perfil.renascimentos then
+			idRastro = premio.rastro
+		end
+	end
+	if idRastro and not perfil.rastros[idRastro] then
+		perfil.rastros[idRastro] = true
+		for _, r in Config.Rastros do
+			if r.id == idRastro then
+				aviso(jogador, "Rastro exclusivo desbloqueado: " .. r.nome .. "! (Melhorar → Rastros)", r.cores[1])
+			end
+		end
+	end
 	local bonus = math.floor(perfil.renascimentos * Config.Renascer.bonusPorRenascimento * 100)
 	evAnuncio:FireAllClients(
 		jogador.DisplayName .. " RENASCEU! Agora ganha +" .. bonus .. "% de moedas para sempre!",
@@ -1604,6 +1682,13 @@ evRastro.OnServerEvent:Connect(function(jogador, id)
 		return
 	end
 	if not perfil.rastros[id] then
+		if def.especial then
+			local como = if def.especial == "pacote"
+				then "Vem no Pacote Inicial."
+				else "Ganhe renascendo " .. string.match(def.especial, "%d+") .. " vez(es)."
+			aviso(jogador, "Rastro exclusivo! " .. como)
+			return
+		end
 		if perfil.moedas < def.preco then
 			aviso(jogador, "Moedas insuficientes.")
 			return
@@ -1712,6 +1797,80 @@ end)
 ------------------------------------------------------------------------
 -- Compras com Robux
 ------------------------------------------------------------------------
+local MarketplaceService = game:GetService("MarketplaceService")
+
+-- Presentear um passe: a tela escolhe o amigo, o servidor confere e abre a compra
+evPresentear.OnServerEvent:Connect(function(jogador, alvoId, chaveProduto)
+	local estado = estados[jogador]
+	if not estado or type(alvoId) ~= "number" or type(chaveProduto) ~= "string" then
+		return
+	end
+	if not liberado(estado, "presentear", 1) then
+		return
+	end
+	local produto = (Config.Produtos :: any)[chaveProduto]
+	if not produto or not produto.passe or produto.id == 0 then
+		return
+	end
+	local alvo = Players:GetPlayerByUserId(alvoId)
+	if not alvo or alvo == jogador or not estados[alvo] then
+		aviso(jogador, "Esse jogador não está mais no servidor.")
+		return
+	end
+	if Loja.tem(alvo, produto.passe) then
+		aviso(jogador, alvo.DisplayName .. " já tem " .. Config.Gamepasses[produto.passe].nome .. "!")
+		return
+	end
+	estado.presenteAlvo = { userId = alvo.UserId, nome = alvo.DisplayName, passe = produto.passe, ate = agora() + 300 }
+	MarketplaceService:PromptProductPurchase(jogador, produto.id)
+end)
+
+local function entregarPresente(jogador: Player, passe: string): boolean
+	local estado = estados[jogador]
+	local alvo = estado and estado.presenteAlvo
+	if not estado or not alvo or alvo.passe ~= passe then
+		-- sem amigo escolhido (não deveria acontecer): o passe fica para quem comprou
+		local perfil = Dados.obter(jogador)
+		if not perfil then
+			return false
+		end
+		perfil.passesGanhos[passe] = true
+		Loja.avisarMudanca(jogador)
+		aviso(jogador, "Você ganhou " .. Config.Gamepasses[passe].nome .. "!", Color3.fromRGB(255, 150, 230))
+		return true
+	end
+	if not Dados.guardarPresente(alvo.userId, passe, jogador.DisplayName) then
+		return false -- o Roblox tenta entregar de novo depois
+	end
+	estado.presenteAlvo = nil
+	local nomePasse = Config.Gamepasses[passe].nome
+	evAnuncio:FireAllClients(
+		jogador.DisplayName .. " deu " .. nomePasse .. " de presente para " .. alvo.nome .. "!",
+		Color3.fromRGB(255, 150, 230),
+		"jogadores"
+	)
+	local amigo = Players:GetPlayerByUserId(alvo.userId)
+	if amigo and estados[amigo] then
+		task.spawn(function()
+			local chegou = Dados.receberPresentes(amigo)
+			if #chegou > 0 then
+				aviso(
+					amigo,
+					jogador.DisplayName .. " te deu de presente: " .. nomePasse .. "!",
+					Color3.fromRGB(255, 150, 230)
+				)
+				Loja.avisarMudanca(amigo)
+				Dados.salvar(amigo, false)
+				local e = estados[amigo]
+				if e then
+					e.sujo = true
+				end
+			end
+		end)
+	end
+	return true
+end
+
 Troca.iniciar({
 	remotes = pastaRemotes,
 	aviso = aviso,
@@ -1775,6 +1934,33 @@ Loja.iniciar({
 				estado.sujo = true
 			end
 			return true
+		elseif chave == "pacote" then
+			for _ = 1, 2 do
+				darCriatura(
+					jogador,
+					sortearCriatura(Util.sortearPeso(Config.OvoArcoIrisPesos, rng), true, jogador),
+					true
+				)
+			end
+			perfil.pocoes += Config.PocaoOvos
+			perfil.rastros.estrela = true
+			perfil.rastro = "estrela"
+			perfil.pacoteInicial = true
+			colocarRastro(jogador)
+			aviso(
+				jogador,
+				"Pacote Inicial: 2 Ovos Arco-íris, Poção de Mutação e rastro Estrela Inicial!",
+				Color3.fromRGB(255, 230, 120)
+			)
+			local estado = estados[jogador]
+			if estado then
+				estado.sujo = true
+			end
+			return true
+		elseif chave == "presentevip" then
+			return entregarPresente(jogador, "vip")
+		elseif chave == "presentesorte" then
+			return entregarPresente(jogador, "sortedupla")
 		elseif chave == "presente" then
 			local estado = estados[jogador]
 			if not estado then
@@ -1854,6 +2040,9 @@ local function montarEstado(jogador: Player, estado: Estado, perfil: Dados.Perfi
 		baseIndice = estado.base.indice,
 		fusoes = perfil.estatisticas.fusoes,
 		amigos = amigosNoServidor(jogador),
+		horaDaMistura = (horaDaMistura(agora())),
+		pacoteInicial = perfil.pacoteInicial,
+		premium = jogador.MembershipType == Enum.MembershipType.Premium,
 	}
 end
 
@@ -1922,6 +2111,30 @@ RunService.Heartbeat:Connect(function(dt)
 		return
 	end
 	acumulado -= 1
+
+	-- Hora da Mistura: começa sozinha no horário marcado, por cima de qualquer clima
+	local inicioHM, fimHM = horaDaMistura(agora())
+	if agora() >= inicioHM and climaAtual ~= "misturona" then
+		local def = Util.clima("misturona")
+		climaAtual = "misturona"
+		climaAte = fimHM
+		proximoClima = fimHM + Config.Climas.intervalo
+		evClima:FireAllClients(climaAtual, climaAte, proximoClima)
+		if def then
+			evAnuncio:FireAllClients("COMEÇOU A HORA DA MISTURA! " .. def.descricao, def.cor)
+		end
+		proximaOnda = agora()
+	elseif
+		inicioHM > agora()
+		and inicioHM - agora() <= Config.HoraDaMistura.avisoAntes
+		and avisouHoraDaMistura ~= inicioHM
+	then
+		avisouHoraDaMistura = inicioHM
+		evAnuncio:FireAllClients(
+			"A HORA DA MISTURA começa em " .. math.ceil((inicioHM - agora()) / 60) .. " minutos!",
+			Color3.fromRGB(255, 110, 200)
+		)
+	end
 	for jogador, estado in estados do
 		local perfil = Dados.obter(jogador)
 		if perfil then

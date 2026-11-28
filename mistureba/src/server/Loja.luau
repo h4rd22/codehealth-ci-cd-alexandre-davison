@@ -27,13 +27,32 @@ local function chavePorId(tabela: { [string]: { id: number } }, id: number): str
 	return nil
 end
 
+-- Tem o passe comprado OU ganhou de presente de outro jogador
 function Loja.tem(jogador: Player, passe: string): boolean
 	local passes = passesDe[jogador]
-	return passes ~= nil and passes[passe] == true
+	if passes ~= nil and passes[passe] == true then
+		return true
+	end
+	local perfil = Dados.obter(jogador)
+	return perfil ~= nil and perfil.passesGanhos[passe] == true
 end
 
 function Loja.passes(jogador: Player): { [string]: boolean }
-	return passesDe[jogador] or {}
+	local todos = table.clone(passesDe[jogador] or {})
+	local perfil = Dados.obter(jogador)
+	if perfil then
+		for passe in perfil.passesGanhos do
+			todos[passe] = true
+		end
+	end
+	return todos
+end
+
+-- Chamar quando o perfil ganhar um passe de presente
+function Loja.avisarMudanca(jogador: Player)
+	if aoMudarPasses then
+		aoMudarPasses(jogador)
+	end
 end
 
 function Loja.carregarPasses(jogador: Player)

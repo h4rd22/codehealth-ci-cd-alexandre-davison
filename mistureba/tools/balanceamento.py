@@ -302,6 +302,9 @@ class Jogador:
             self.melhorias = 0
             self.renasc += 1
             self.renasceu_em.append(t)
+            # premio do renascimento: um ovo para recomecar (Config.Renascer.ovoPesos)
+            if RENASCER.get("ovoPesos"):
+                self.ganhar(sortear_peso(self.rng, RENASCER["ovoPesos"]), t)
             return
         # melhorias permanentes: jogador guloso compra quando custa menos que 4 min de renda
         for uid in ("renda", "sorte"):

@@ -35,6 +35,8 @@ export type Perfil = {
 	mutacoes: { [string]: boolean }, -- mutações que o jogador já tirou (coleção)
 	pocoes: number, -- ovos que ainda vão chocar com a Poção de Mutação
 	ajustes: { ocultar: { [string]: boolean }, som: boolean, leve: boolean }, -- tela de Configurações
+	pacoteInicial: boolean, -- já comprou o Pacote Inicial (só uma vez por conta)
+	passesGanhos: { [string]: boolean }, -- passes que ganhou de presente de outro jogador
 	trava: { servidor: string, hora: number }?,
 }
 
@@ -50,6 +52,12 @@ end)
 if not ok then
 	warn("[Dados] DataStore indisponível (no Studio, ligue 'Enable Studio Access to API Services'):", erro)
 end
+
+-- Presentes de passe esperando o amigo entrar (chave = UserId de quem ganhou)
+local storePresentes: DataStore? = nil
+pcall(function()
+	storePresentes = DataStoreService:GetDataStore("Mistureba_presentes")
+end)
 
 local perfis: { [Player]: Perfil } = {}
 local carregando: { [Player]: boolean } = {}
@@ -76,6 +84,8 @@ local function perfilNovo(): Perfil
 		pocoes = 0,
 		mutacoes = {},
 		ajustes = { ocultar = {}, som = true, leve = false },
+		pacoteInicial = false,
+		passesGanhos = {},
 		trava = nil,
 	}
 end
@@ -199,6 +209,14 @@ local function corrigir(dado: any): Perfil
 		p.ajustes.som = a.som ~= false
 		p.ajustes.leve = a.leve == true
 	end
+	p.pacoteInicial = dado.pacoteInicial == true
+	if type(dado.passesGanhos) == "table" then
+		for chavePasse in Config.Gamepasses do
+			if dado.passesGanhos[chavePasse] == true then
+				p.passesGanhos[chavePasse] = true
+			end
+		end
+	end
 	p.trava = dado.trava
 	return p
 end
@@ -310,6 +328,52 @@ end
 
 function Dados.jaRecebido(perfil: Perfil, idCompra: string): boolean
 	return table.find(perfil.recibos, idCompra) ~= nil
+end
+
+-- Guarda um passe de presente para o jogador userId. Devolve true quando ficou salvo.
+function Dados.guardarPresente(userId: number, passe: string, deQuem: string): boolean
+	if not storePresentes then
+		return false
+	end
+	local salvou = tentar("guardarPresente", function()
+		return (storePresentes :: DataStore):UpdateAsync("p_" .. userId, function(antigo)
+			local lista = if type(antigo) == "table" then antigo else {}
+			table.insert(lista, { passe = passe, de = string.sub(deQuem, 1, 40) })
+			while #lista > 20 do
+				table.remove(lista, 1)
+			end
+			return lista
+		end)
+	end)
+	return salvou
+end
+
+-- Tira os presentes guardados para este jogador e põe no perfil.
+-- Devolve a lista do que chegou ({ passe, de }).
+function Dados.receberPresentes(jogador: Player): { { passe: string, de: string } }
+	local perfil = perfis[jogador]
+	local chegou = {}
+	if not perfil or not storePresentes then
+		return chegou
+	end
+	tentar("receberPresentes", function()
+		return (storePresentes :: DataStore):UpdateAsync("p_" .. jogador.UserId, function(antigo)
+			chegou = {}
+			if type(antigo) ~= "table" then
+				return nil
+			end
+			for _, item in antigo do
+				if type(item) == "table" and type(item.passe) == "string" and Config.Gamepasses[item.passe] then
+					table.insert(chegou, { passe = item.passe, de = tostring(item.de or "um amigo") })
+				end
+			end
+			return {}
+		end)
+	end)
+	for _, item in chegou do
+		perfil.passesGanhos[item.passe] = true
+	end
+	return chegou
 end
 
 function Dados.sair(jogador: Player)

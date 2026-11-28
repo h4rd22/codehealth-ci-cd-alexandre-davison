@@ -1237,7 +1237,31 @@ Config.Climas = {
 			raros = 1.5,
 			mutacao = { arcoiris = 4, diamante = 2 },
 		},
+		-- Hora da Mistura: nunca sai no sorteio (peso 0), só no horário marcado (Config.HoraDaMistura)
+		{
+			id = "misturona",
+			nome = "Hora da Mistura",
+			descricao = "Ovos 3x, raros 3x e TODAS as mutações 2x!",
+			peso = 0,
+			cor = c(255, 110, 200),
+			chuvaMais = 3,
+			raros = 3,
+			mutacao = { dourada = 2, diamante = 2, arcoiris = 2, mini = 2, gigante = 2 },
+		},
 	} :: { Clima },
+}
+
+-- Hora da Mistura: evento grátis com hora marcada, igual para todos os servidores.
+-- diaSemana: 1 = domingo ... 7 = sábado. hora em UTC (Brasília = UTC - 3).
+-- Quarta 19h e sábado 15h no horário de Brasília.
+Config.HoraDaMistura = {
+	horarios = {
+		{ diaSemana = 4, hora = 22, minuto = 0 },
+		{ diaSemana = 7, hora = 18, minuto = 0 },
+	},
+	duracao = 1200, -- 20 minutos
+	avisoAntes = 300, -- anuncia 5 minutos antes
+	testeNoStudio = true, -- no Studio o evento começa 40 s depois de dar Play
 }
 
 ------------------------------------------------------------------------
@@ -1380,6 +1404,26 @@ Config.Produtos = {
 		preco = 39,
 		descricao = "Os próximos 3 ovos que você chocar têm 4x mais chance de mutação.",
 	},
+	pacote = {
+		id = 0,
+		nome = "Pacote Inicial",
+		preco = 99,
+		descricao = "Uma vez por conta: 2 Ovos Arco-íris, 1 Poção de Mutação e o rastro exclusivo Estrela Inicial.",
+	},
+	presentevip = {
+		id = 0,
+		nome = "Presentear VIP",
+		preco = 299,
+		descricao = "Dê o VIP para um amigo que está no servidor.",
+		passe = "vip",
+	},
+	presentesorte = {
+		id = 0,
+		nome = "Presentear Sorte Dupla",
+		preco = 249,
+		descricao = "Dê a Sorte Dupla para um amigo que está no servidor.",
+		passe = "sortedupla",
+	},
 	presente = {
 		id = 3733965774,
 		nome = "Presente Agora",
@@ -1411,7 +1455,18 @@ Config.Renascer = {
 	precoBase = 150000000, -- moedas para o 1º renascimento
 	crescimento = 4, -- cada renascimento custa 4x o anterior
 	bonusPorRenascimento = 0.5, -- +50% de renda por renascimento
+	-- ao renascer ganha um ovo para recomeçar com uma Mistureba boa (chances na tela)
+	ovoPesos = { epico = 70, lendario = 30 },
+	-- rastros exclusivos por quantidade de renascimentos
+	rastros = {
+		{ vezes = 1, rastro = "fenix" },
+		{ vezes = 3, rastro = "aurora" },
+		{ vezes = 5, rastro = "supernova" },
+	},
 }
+
+-- Quem tem Roblox Premium ganha +10% de moedas (não é vendido aqui; é do próprio Roblox)
+Config.PremiumBonus = 0.1
 
 -- Ganhos enquanto está fora do jogo
 Config.Offline = { maxHoras = 2, porcento = 0.3 }
@@ -1496,7 +1551,8 @@ Config.Upgrades = {
 } :: { Upgrade }
 
 -- Rastros: enfeite que segue o personagem. Só visual, não dá vantagem nenhuma.
-export type Rastro = { id: string, nome: string, preco: number, cores: { Color3 } }
+-- especial: não se compra com moedas, se ganha (renascendo ou no Pacote Inicial)
+export type Rastro = { id: string, nome: string, preco: number, cores: { Color3 }, especial: string? }
 Config.Rastros = {
 	{ id = "ceu", nome = "Céu", preco = 25000, cores = { c(120, 200, 255), c(255, 255, 255) } },
 	{ id = "fogo", nome = "Fogo", preco = 150000, cores = { c(255, 220, 60), c(255, 90, 30) } },
@@ -1509,6 +1565,34 @@ Config.Rastros = {
 		cores = { c(255, 70, 70), c(255, 220, 60), c(80, 230, 90), c(60, 170, 255), c(190, 90, 255) },
 	},
 	{ id = "ouro", nome = "Ouro Puro", preco = 80000000, cores = { c(255, 240, 150), c(255, 180, 20) } },
+	{
+		id = "estrela",
+		nome = "Estrela Inicial",
+		preco = 0,
+		especial = "pacote",
+		cores = { c(255, 255, 255), c(255, 230, 120), c(120, 220, 255) },
+	},
+	{
+		id = "fenix",
+		nome = "Fênix",
+		preco = 0,
+		especial = "renascer1",
+		cores = { c(255, 240, 120), c(255, 110, 40), c(200, 30, 60) },
+	},
+	{
+		id = "aurora",
+		nome = "Aurora",
+		preco = 0,
+		especial = "renascer3",
+		cores = { c(80, 255, 190), c(80, 160, 255), c(220, 110, 255) },
+	},
+	{
+		id = "supernova",
+		nome = "Supernova",
+		preco = 0,
+		especial = "renascer5",
+		cores = { c(255, 255, 255), c(255, 90, 220), c(90, 60, 255), c(20, 20, 60) },
+	},
 } :: { Rastro }
 
 -- Vender uma Mistureba dá este tanto de segundos da renda dela.
