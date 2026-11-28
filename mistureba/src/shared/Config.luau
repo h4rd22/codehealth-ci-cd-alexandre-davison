@@ -1405,20 +1405,20 @@ Config.Produtos = {
 		descricao = "Os próximos 3 ovos que você chocar têm 4x mais chance de mutação.",
 	},
 	pacote = {
-		id = 0,
+		id = 3737303900,
 		nome = "Pacote Inicial",
 		preco = 99,
 		descricao = "Uma vez por conta: 2 Ovos Arco-íris, 1 Poção de Mutação e o rastro exclusivo Estrela Inicial.",
 	},
 	presentevip = {
-		id = 0,
+		id = 3737304067,
 		nome = "Presentear VIP",
 		preco = 299,
 		descricao = "Dê o VIP para um amigo que está no servidor.",
 		passe = "vip",
 	},
 	presentesorte = {
-		id = 0,
+		id = 3737304151,
 		nome = "Presentear Sorte Dupla",
 		preco = 249,
 		descricao = "Dê a Sorte Dupla para um amigo que está no servidor.",
