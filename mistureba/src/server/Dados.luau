@@ -35,6 +35,7 @@ export type Perfil = {
 	mutacoes: { [string]: boolean }, -- mutações que o jogador já tirou (coleção)
 	pocoes: number, -- ovos que ainda vão chocar com a Poção de Mutação
 	ajustes: { ocultar: { [string]: boolean }, som: boolean, leve: boolean }, -- tela de Configurações
+	diaGrupo: number, -- último dia em que pegou o ovo do grupo
 	pacoteInicial: boolean, -- já comprou o Pacote Inicial (só uma vez por conta)
 	passesGanhos: { [string]: boolean }, -- passes que ganhou de presente de outro jogador
 	trava: { servidor: string, hora: number }?,
@@ -85,6 +86,7 @@ local function perfilNovo(): Perfil
 		mutacoes = {},
 		ajustes = { ocultar = {}, som = true, leve = false },
 		pacoteInicial = false,
+		diaGrupo = 0,
 		passesGanhos = {},
 		trava = nil,
 	}
@@ -138,7 +140,7 @@ local function corrigir(dado: any): Perfil
 			end
 		end
 	end
-	for _, campo in { "renascimentos", "ultimaSaida", "diaPremio", "sequencia" } do
+	for _, campo in { "renascimentos", "ultimaSaida", "diaPremio", "sequencia", "diaGrupo" } do
 		local v = dado[campo]
 		if type(v) == "number" and v == v and v >= 0 then
 			(p :: any)[campo] = math.floor(v)

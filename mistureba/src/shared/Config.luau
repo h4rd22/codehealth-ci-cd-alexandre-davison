@@ -1465,6 +1465,15 @@ Config.Renascer = {
 	},
 }
 
+-- Grupo do jogo: quem é membro ganha +10% de moedas e um ovo grátis por dia.
+-- id 0 = desligado (nada aparece no jogo).
+Config.Grupo = {
+	id = 0,
+	nome = "Mistureba",
+	bonus = 0.1,
+	ovoDiario = "brilhante",
+}
+
 -- Quem tem Roblox Premium ganha +10% de moedas (não é vendido aqui; é do próprio Roblox)
 Config.PremiumBonus = 0.1
 

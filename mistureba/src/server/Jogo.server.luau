@@ -215,6 +215,9 @@ local function multiplicadorRenda(jogador: Player, perfil: Dados.Perfil): number
 	if jogador.MembershipType == Enum.MembershipType.Premium then
 		m *= 1 + Config.PremiumBonus
 	end
+	if jogador:GetAttribute("NoGrupo") == true then
+		m *= 1 + Config.Grupo.bonus
+	end
 	return m
 end
 
@@ -1099,6 +1102,40 @@ local function entrar(jogador: Player)
 			boasVindas(jogador, perfil)
 			if jogador.MembershipType == Enum.MembershipType.Premium then
 				aviso(jogador, "Bônus Premium: +10% de moedas!", Color3.fromRGB(255, 220, 120))
+			end
+			if Config.Grupo.id ~= 0 then
+				local ok, membro = pcall(jogador.IsInGroup, jogador, Config.Grupo.id)
+				if ok and membro then
+					jogador:SetAttribute("NoGrupo", true)
+					local hoje = os.time() // 86400
+					if hoje > perfil.diaGrupo then
+						perfil.diaGrupo = hoje
+						for _, ovo in Config.OvosLoja do
+							if ovo.id == Config.Grupo.ovoDiario then
+								aviso(
+									jogador,
+									"Presente do grupo "
+										.. Config.Grupo.nome
+										.. ": "
+										.. ovo.nome
+										.. " grátis! Volte amanhã!",
+									Color3.fromRGB(120, 220, 255)
+								)
+								darCriatura(
+									jogador,
+									sortearCriatura(Util.sortearPeso(ovo.pesos, rng), true, jogador),
+									true
+								)
+							end
+						end
+					end
+				elseif ok then
+					aviso(
+						jogador,
+						"Entre no grupo " .. Config.Grupo.nome .. " e ganhe +10% de moedas e um ovo grátis por dia!",
+						Color3.fromRGB(120, 220, 255)
+					)
+				end
 			end
 			local chegou = Dados.receberPresentes(jogador)
 			if #chegou > 0 then
