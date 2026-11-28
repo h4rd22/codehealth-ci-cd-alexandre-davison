@@ -865,7 +865,7 @@ local function ganharXP(player, quanto)
 	end
 end
 
--- Baú especial do chefe: abre, solta ouro e um item Épico ou Lendário
+-- Baú especial do chefe: abre, solta ouro e um item Raro, Ultra Raro ou Lendário
 local function abrirBau(player, pos, faseIdx)
 	local st = estado[player]
 	local cf = CFrame.new(pos.X, topoArena, pos.Z) * CFrame.Angles(0, math.pi, 0)
@@ -1748,7 +1748,7 @@ evEquipar.OnServerEvent:Connect(function(player, itemId)
 	vestir(player)
 	enviarEstado(player)
 	local _, riEq = raridadePorId(item.raridade)
-	if riEq and riEq >= 5 then
+	if riEq and riEq >= 4 then -- Lendário ou melhor
 		evAviso:FireClient(player, "equipouRaro", item.nome, item.raridade)
 	end
 end)

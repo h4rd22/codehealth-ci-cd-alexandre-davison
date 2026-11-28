@@ -248,7 +248,7 @@ end
 
 -- Itens ----------------------------------------------------------------
 s = secao("Itens")
-local raridadeIdx = 5
+local raridadeIdx = 4
 local rotRar
 local function pintarRaridade()
 	local r = Config.Raridades[raridadeIdx]

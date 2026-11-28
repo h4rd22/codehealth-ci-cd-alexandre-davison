@@ -366,7 +366,7 @@ local function criarMenu()
 		texto(b, {
 			Position = UDim2.fromScale(0.07, 0.89),
 			Size = UDim2.fromScale(0.86, 0.08),
-			Text = "Itens: " .. nomes.arma[1] .. " → " .. nomes.arma[8],
+			Text = "Itens: " .. nomes.arma[1] .. " → " .. nomes.arma[#nomes.arma],
 			TextSize = 13,
 			Font = FONTE_TEXTO,
 			TextColor3 = FRACO,

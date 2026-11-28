@@ -256,6 +256,7 @@ end
 -- Cartão de item: fundo na cor da raridade, ícone grande, nível e brilho nos raros
 cartaoItem = function(pai, item, props)
 	local r, ri = raridade(item.raridade)
+	ri = Config.TierVisual(ri) -- daqui para baixo o índice só serve para a arte (escala de 9)
 	local s = slotInfo(item.slot)
 	local b = novo("ImageButton", pai, {
 		BackgroundColor3 = Color3.new(1, 1, 1),
@@ -1865,7 +1866,7 @@ local function desenharEncaixes(it)
 		if it then
 			rotulo(linhaEncaixes, {
 				Size = UDim2.fromOffset(220, 22),
-				Text = "Sem espaço para joia (raridade Incomum ou maior)",
+				Text = "Sem espaço para joia (raridade Rara ou maior)",
 				TextSize = 10,
 				Font = FONTE_TEXTO,
 				TextColor3 = COR.fraco,
@@ -3867,6 +3868,7 @@ do
 		fx:Emit(20 + ri * 6)
 	end
 	cerimoniaEquipar = function(item, ri)
+		ri = Config.TierVisual(ri) -- índice só para a arte e o som (escala de 9)
 		local r = raridade(item.raridade)
 		local cor = r.corBorda or r.cor
 		luz3D(cor, ri)

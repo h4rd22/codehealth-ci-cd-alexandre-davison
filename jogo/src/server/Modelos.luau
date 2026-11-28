@@ -499,6 +499,8 @@ local function aura(raiz, cor)
 	brilho(raiz, cor, 18)
 end
 
+local RostoAnime = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RostoAnime"))
+
 local function deArte(nomeModelo, cf)
 	local arte = ReplicatedStorage:FindFirstChild("Arte")
 	local pasta = arte and arte:FindFirstChild("Inimigos")
@@ -550,6 +552,8 @@ local function deArte(nomeModelo, cf)
 		contornoAura.OutlineTransparency = 0.2
 		contornoAura.Parent = m
 	end
+	-- inimigos de cabeça lisa ganham rosto de anime (elite com olho aceso na cor da aura)
+	RostoAnime.aplicar(m:FindFirstChild("Head", true), { iris = aj.aura, brilha = aj.aura ~= nil })
 	m:SetAttribute("UsaArte", true)
 	m:SetAttribute("Escala", m:GetScale())
 	if aj.elite then

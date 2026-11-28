@@ -20,7 +20,7 @@ local RunService = game:GetService("RunService")
 
 local Salvamento = {}
 
-local VERSAO = 1 -- versão do formato do save; suba e crie uma migração ao mudar o formato
+local VERSAO = 2 -- versão do formato do save; suba e crie uma migração ao mudar o formato
 local AUTOSAVE = 150 -- segundos entre autosaves
 local TRAVA_VELHA = AUTOSAVE * 2 + 30 -- trava sem renovação há esse tempo = servidor morreu
 local TENTATIVAS = 5
@@ -485,5 +485,8 @@ Players.PlayerRemoving:Connect(function(player)
 	-- garantia extra caso o GameServer não chame sair()
 	task.defer(Salvamento.sair, player)
 end)
+
+-- Só para o TesteSave (Studio): as partes puras do carregamento, sem tocar no DataStore.
+Salvamento._teste = { migrar = migrar, aplicarSave = aplicarSave, versao = VERSAO }
 
 return Salvamento

@@ -169,7 +169,7 @@ local function cartao(pai, tamanho, cor, item, ri, joiaCor)
 			BackgroundTransparency = 1,
 			ZIndex = 6,
 		})
-		pcall(ItemArte.mostrar, vp, item.slot, ri, cor, item.conjunto, item.classe)
+		pcall(ItemArte.mostrar, vp, item.slot, Config.TierVisual(ri), cor, item.conjunto, item.classe)
 	end
 	local esc = novo("UIScale", c)
 	return c, esc
@@ -303,8 +303,10 @@ local function cerimonia(d)
 	local super = salto >= 2
 	local quebrou = salto < 0
 	local festa = salto >= 1
-	local forte = super or (festa and d.riNovo >= 4) -- Épico ou mais
-	local muitoForte = super or (festa and d.riNovo >= 5) -- Lendário ou mais
+	-- força da festa na escala da arte (9 tiers); joia usa o próprio nível
+	local rv = d.joiaCor and d.riNovo or Config.TierVisual(d.riNovo)
+	local forte = super or (festa and rv >= 4) -- Ultra Raro ou mais
+	local muitoForte = super or (festa and rv >= 5) -- Lendário ou mais
 	fundo.BackgroundTransparency = 1
 	tw(fundo, 0.3, { BackgroundTransparency = forte and 0.25 or 0.4 })
 

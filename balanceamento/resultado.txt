@@ -1,0 +1,42 @@
+Marco                      antes          depois
+Chefe 1-10                 4.7 h           2.7 h
+Chefe 2-10                 7.3 h           5.7 h
+Chefe 3-10                 9.5 h           8.3 h
+1o incomum                10 min           6 min
+1o raro                    2.3 h          16 min
+1o epico                   9.4 h          28 min
+1o lendario               18.0 h           7.4 h
+1o mitico                 95.4 h          20.9 h
+1o imortal         nunca (>150h)         102.5 h
+
+[antes] partida 1 - fim da fase: tempo, nivel, DPS, vida
+  1-1      10 min  nv   3  dps       25  vida     241  (inimigo nv 1 hp 150)
+  1-5       2.0 h  nv  10  dps       64  vida     421  (inimigo nv 6 hp 415)
+  1-9       4.5 h  nv  15  dps      134  vida     794  (inimigo nv 10 hp 795)
+  1-10      5.2 h  nv  16  dps      155  vida     876  (inimigo nv 13 hp 17247)
+  2-1       5.4 h  nv  16  dps      155  vida     876  (inimigo nv 12 hp 1068)
+  2-5       6.6 h  nv  19  dps      199  vida     984  (inimigo nv 17 hp 1461)
+  2-9       7.5 h  nv  22  dps      228  vida    1230  (inimigo nv 21 hp 1521)
+  2-10      7.5 h  nv  22  dps      243  vida    1251  (inimigo nv 25 hp 22190)
+  3-1       8.3 h  nv  25  dps      277  vida    1348  (inimigo nv 24 hp 1569)
+  3-5       8.8 h  nv  27  dps      341  vida    1439  (inimigo nv 28 hp 1634)
+  3-9       9.5 h  nv  31  dps      623  vida    1560  (inimigo nv 33 hp 1720)
+  3-10      9.5 h  nv  31  dps      762  vida    1604  (inimigo nv 36 hp 24831)
+  tentativas chefe: {'1-10': 5, '2-10': 1, '3-10': 6955}  sinteses: 23  vendidos (cheio): 0
+  equipado: anel:lend49, arma:lend49, armaSec:lend49, armadura:miti44, botas:lend47, bracelete:lend52, brinco:lend44, broche:lend51, calca:lend48, cinto:lend50, colar:lend51, elmo:lend42, luvas:lend46
+
+[depois] partida 1 - fim da fase: tempo, nivel, DPS, vida
+  1-1       6 min  nv   3  dps       36  vida     241  (inimigo nv 1 hp 90)
+  1-5      28 min  nv   7  dps       47  vida     332  (inimigo nv 6 hp 207)
+  1-9       1.4 h  nv  13  dps      107  vida     609  (inimigo nv 10 hp 384)
+  1-10      2.8 h  nv  16  dps      170  vida     930  (inimigo nv 13 hp 19141)
+  2-1       2.9 h  nv  16  dps      170  vida     962  (inimigo nv 12 hp 517)
+  2-5       3.3 h  nv  18  dps      183  vida    1030  (inimigo nv 17 hp 831)
+  2-9       3.7 h  nv  20  dps      223  vida    1103  (inimigo nv 21 hp 1060)
+  2-10      6.6 h  nv  27  dps      385  vida    1652  (inimigo nv 25 hp 43296)
+  3-1       6.6 h  nv  27  dps      385  vida    1652  (inimigo nv 24 hp 1273)
+  3-5       7.0 h  nv  29  dps      507  vida    1731  (inimigo nv 28 hp 1625)
+  3-9       7.3 h  nv  31  dps      543  vida    1809  (inimigo nv 33 hp 2204)
+  3-10      8.3 h  nv  35  dps      860  vida    1966  (inimigo nv 36 hp 84694)
+  tentativas chefe: {'1-10': 14, '2-10': 25, '3-10': 7308}  sinteses: 171  vendidos (cheio): 0
+  equipado: anel:miti50, arma:miti51, armaSec:imor50, armadura:miti49, botas:miti46, bracelete:miti44, brinco:imor50, broche:miti51, calca:miti51, cinto:miti50, colar:miti49, elmo:imor45, luvas:imor50

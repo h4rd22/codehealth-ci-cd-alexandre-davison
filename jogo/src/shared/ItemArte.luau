@@ -2278,8 +2278,43 @@ local function encaixarPronto(m, obj, comprimento, cf)
 	return principal
 end
 
+-- Cajado e arco grátis (texturizados) para os tiers baixos; o resto segue com as peças do Blender
+local function prontoDeAcessorio(m, nome, comprimento, cf, tinta)
+	local obj = modeloPronto(nome)
+	if not obj then
+		return false
+	end
+	if tinta then
+		for _, d in ipairs(obj:GetDescendants()) do
+			if d:IsA("SpecialMesh") then
+				d.VertexColor = Vector3.new(tinta.R, tinta.G, tinta.B)
+			end
+		end
+	end
+	for _, d in ipairs(obj:GetDescendants()) do
+		if d:IsA("Attachment") then
+			d:Destroy()
+		end
+	end
+	return encaixarPronto(m, obj, comprimento, cf) ~= nil
+end
+
 -- Caçador: arco dourado pronto no Divino (o resto continua desenhado, com a cor de cada tier)
 local function arcoPronto(m, ri, cor)
+	if ri <= 3 then
+		local tinta = ri == 3 and Color3.fromRGB(200, 215, 255) or nil
+		if
+			prontoDeAcessorio(
+				m,
+				"arcoFlores",
+				6.0,
+				CFrame.Angles(0, 0, math.rad(-45)) * CFrame.Angles(0, 0, math.rad(90)),
+				tinta
+			)
+		then
+			return
+		end
+	end
 	local diagonal = CFrame.Angles(0, 0, math.rad(-45))
 	if montarAnime(m, "arco" .. formaDoTier(ri), 1.05 + ri * 0.02, diagonal, coresAnime(ri, cor)) then
 		enfeitesTier(m, ri, paleta(ri, cor), diagonal, 1.0)
@@ -2303,6 +2338,20 @@ end
 
 -- Mago: cajado de raio ciano no Imortal e cetro do rei no Divino
 local function cajadoPronto(m, ri, cor)
+	if ri <= 3 then
+		local tinta = ri == 3 and Color3.fromRGB(190, 210, 255) or nil
+		if
+			prontoDeAcessorio(
+				m,
+				"cajadoFloresta",
+				5.4,
+				CFrame.Angles(0, 0, math.rad(-45)) * CFrame.new(0, 0.3, 0),
+				tinta
+			)
+		then
+			return
+		end
+	end
 	local base = CFrame.Angles(0, 0, math.rad(-45))
 	if
 		montarAnime(
@@ -2461,6 +2510,79 @@ local function elmoPronto(m, ri, cor)
 	end
 end
 
+------------------------------------------------------------------------
+-- Secretos (Blender, Arte.Equipamentos.secretos): só eles chegam ao Secreto nesses espaços
+-- arma → Leque de Guerra Uchira · luvas → Mãos de Argila Viva · olho → Rinnegan
+------------------------------------------------------------------------
+-- copia as peças de um modelo pronto cujo nome começa com o prefixo, relativas ao pivô do modelo
+local function copiarPecas(m, modelo, prefixo, cf)
+	local base = modeloPronto(modelo)
+	if not base then
+		return nil
+	end
+	local piv = base:GetPivot()
+	local pecas = {}
+	for _, p in ipairs(base:GetDescendants()) do
+		if p:IsA("BasePart") and string.sub(p.Name, 1, #prefixo) == prefixo then
+			p.CFrame = cf * piv:ToObjectSpace(p.CFrame)
+			prepararPeca(p)
+			p.Parent = m
+			pecas[p.Name] = p
+		end
+	end
+	base:Destroy()
+	return next(pecas) and pecas or nil
+end
+
+local function maiorPeca(pecas)
+	local maior
+	for _, p in pairs(pecas) do
+		if not maior or p.Size.Magnitude > maior.Size.Magnitude then
+			maior = p
+		end
+	end
+	return maior
+end
+
+local function lequeSecreto(m)
+	local diagonal = CFrame.Angles(0, 0, math.rad(-45))
+	local pecas = copiarPecas(m, "secretos", "leque_", diagonal)
+	if not pecas then
+		return false
+	end
+	maiorPeca(pecas).Name = "Nucleo"
+	m:SetAttribute("Pomo", (diagonal * CFrame.new(0, -1.3, 0)).Position)
+	return true
+end
+
+local function maosSecretas(m)
+	local pecas = copiarPecas(m, "secretos", "maos_", CFrame.new())
+	if not pecas then
+		return false
+	end
+	-- a boca da palma vai para a frente (-Z); se veio virada para trás, gira o par
+	local boca, mao = pecas.maos_bocaD, pecas.maos_argilaD
+	if boca and mao and boca.Position.Z > mao.Position.Z then
+		for _, p in pairs(pecas) do
+			p.CFrame = CFrame.Angles(0, math.pi, 0) * p.CFrame
+		end
+	end
+	maiorPeca(pecas).Name = "Nucleo"
+	return true
+end
+
+local function olhoSecreto(m)
+	-- a pupila foi feita em -Y do Blender (vira +Z no Roblox): gira para olhar para a frente
+	local pecas = copiarPecas(m, "secretos", "olho_", CFrame.Angles(0, math.pi, 0))
+	if not pecas then
+		return false
+	end
+	maiorPeca(pecas).Name = "Nucleo"
+	return true
+end
+
+local SECRETO_PRONTO = { arma = lequeSecreto, luvas = maosSecretas, olho = olhoSecreto }
+
 local DESENHO_CLASSE = {
 	cacador = { arma = arcoPronto, armaSec = aljava, elmo = capuz, armadura = couro },
 	mago = { arma = cajadoPronto, armaSec = grimorio, elmo = chapeuMago, armadura = tunica },
@@ -2600,6 +2722,10 @@ function ItemArte.criar(slot, ri, cor, conjunto, classe)
 	ri = math.clamp(ri or 1, 1, 9)
 	local daClasse = classe and DESENHO_CLASSE[classe]
 	local f = (daClasse and daClasse[slot]) or DESENHO[slot]
+	local secreto = (ri >= 9 or slot == "olho") and SECRETO_PRONTO[slot]
+	if secreto and secreto(m) then
+		f = nil
+	end
 	if f then
 		f(m, ri, cor)
 	end

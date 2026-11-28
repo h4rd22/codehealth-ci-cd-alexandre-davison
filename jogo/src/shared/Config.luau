@@ -3,7 +3,8 @@
 
 local Config = {}
 
--- 70 inimigos por fase (como no conceito). Balanceado por simulação: Ato 1 ~4h15 de farm.
+-- 70 inimigos por fase (como no conceito). Balanceado por simulação (balanceamento/sim.py):
+-- Pen ~3 h, Deidaro ~6 h, Madaro ~8-9 h de jogo idle; cada chefe é um muro de várias tentativas.
 Config.MonstrosPorFase = 70
 -- Quantos monstros ficam vivos no mapa ao mesmo tempo.
 -- Mapa: "linear" = estrada reta, o herói anda para frente e enfrenta hordas no caminho (estilo TBH).
@@ -72,8 +73,9 @@ Config.Dificuldades = {
 		nome = "Normal",
 		cor = Color3.fromRGB(120, 210, 120),
 		nivel = { 1, 34 }, -- nível dos inimigos da primeira à última fase
-		-- chance de cada raridade nos drops (Comum ... Secreto). Bem raro: o forte vem da síntese.
-		pesos = { 78, 18, 3.4, 0.55, 0.05, 0, 0, 0, 0 },
+		-- chance de cada raridade nos drops (Comum, Raro, Ultra Raro, Lendário, Imortal, Divino, Secreto).
+		-- Raro em minutos, Ultra Raro em ~1 h, Lendário em horas; o resto vem da síntese (balanceamento/RELATORIO.md).
+		pesos = { 74, 22, 3.6, 0.4, 0, 0, 0 },
 	},
 	{
 		id = "pesadelo",
@@ -81,7 +83,7 @@ Config.Dificuldades = {
 		trancada = true, -- outro anime, com outros chefes (em breve)
 		cor = Color3.fromRGB(170, 110, 255),
 		nivel = { 36, 60 },
-		pesos = { 65, 26, 7, 1.7, 0.28, 0.02, 0, 0, 0 },
+		pesos = { 65, 31, 3.4, 0.6, 0, 0, 0 },
 	},
 	{
 		id = "inferno",
@@ -89,7 +91,7 @@ Config.Dificuldades = {
 		trancada = true, -- outro anime, com outros chefes (em breve)
 		cor = Color3.fromRGB(255, 110, 50),
 		nivel = { 62, 84 },
-		pesos = { 55, 30, 11, 3.3, 0.6, 0.09, 0.008, 0, 0 },
+		pesos = { 55, 39, 5, 1.0, 0.008, 0, 0 },
 	},
 	{
 		id = "tormento",
@@ -97,7 +99,7 @@ Config.Dificuldades = {
 		trancada = true, -- outro anime, com outros chefes (em breve)
 		cor = Color3.fromRGB(230, 40, 60),
 		nivel = { 86, 104 },
-		pesos = { 45, 33, 15, 5.5, 1.2, 0.25, 0.03, 0, 0 },
+		pesos = { 45, 45, 8, 1.9, 0.03, 0, 0 },
 	},
 }
 
@@ -211,17 +213,17 @@ end
 -- Inimigos: vida e dano crescem com o nível (fórmula provisória, ver Quadro de Avisos)
 Config.Inimigo = {
 	VidaBase = 30, -- vida no nível 1
-	VidaCrescimento = 1.09, -- cada nível multiplica a vida por 1,09 (os itens crescem só 1,06: precisa de síntese)
+	VidaCrescimento = 1.115, -- cada nível multiplica a vida por 1,115 (os itens crescem só 1,06: precisa de síntese)
 	DanoBase = 2, -- dano de cada golpe no nível 1
 	DanoCrescimento = 1.065, -- cada nível multiplica o dano por isto
-	MultChefe = 14, -- o chefe tem 14x a vida de um inimigo do mesmo nível
+	MultChefe = 32, -- o chefe tem 32x a vida de um inimigo do mesmo nível (muro: pede farmar e sintetizar)
 	AtaqueIntervalo = 1.6, -- segundos entre os golpes de cada inimigo
 	AtaqueAlcance = 5.5, -- distância para o inimigo conseguir bater no herói
 	DanoChefeGolpe = 1.3, -- o golpe normal do chefe dá 1,3x o dano do nível dele
-	-- Reforço do começo: o Ato 1 dura pelo menos ~1 hora. Os inimigos têm vida extra (5x) até o
-	-- nível 14 (todo o Ato 1 do Normal); depois ela vai sumindo até o nível 30.
-	ReforcoInicio = 4.0, -- vida extra no nível 1 (4.0 = +400%, ou seja 5x)
-	ReforcoRampa = 0.2, -- o reforço cresce por nível até o platô (5x na 1-1, ~15x no fim do Ato 1)
+	-- Reforço do começo: os inimigos têm vida extra (3x) até o nível 14 (todo o Ato 1 do Normal);
+	-- depois ela vai sumindo até o nível 50. Menor que antes: o Ato 2 e o 3 já não ficavam "planos".
+	ReforcoInicio = 2.0, -- vida extra no nível 1 (2.0 = +200%, ou seja 3x)
+	ReforcoRampa = 0.1, -- o reforço cresce por nível até o platô (3x na 1-1, ~5,6x no fim do Ato 1)
 	ReforcoPlatoAte = 14,
 	ReforcoAteNivel = 50, -- depois do platô some aos poucos (a vida dos inimigos nunca diminui de uma fase para a outra)
 }
@@ -298,104 +300,84 @@ end
 -- Tempo para derrotar o chefe. Se acabar, o herói volta uma fase (regra do CONTEXTO.md).
 Config.ChefeTempo = 120 -- segundos para vencer o chefe (o Pen do Ato 1 é um muro: pede farmar e fazer síntese)
 
--- Nomes dos equipamentos por categoria e tier (T1 = Comum ... T5 = Lendário)
+-- Nomes dos equipamentos por categoria e tier (Comum, Raro, Ultra Raro, Lendário, Imortal, Divino)
 Config.NomesItens = {
 	anel = {
 		"Anel de Cobre",
-		"Anel de Prata",
 		"Anel de Safira",
 		"Anel das Sombras",
-		"Anel do Trovão",
 		"Anel do Dragão",
 		"Anel dos Seis Caminhos",
 		"Anel do Vazio",
 	},
 	brinco = {
 		"Brinco de Osso",
-		"Brinco de Prata",
 		"Brinco de Jade",
 		"Brinco das Sombras",
-		"Brinco do Trovão",
 		"Brinco do Dragão",
 		"Brinco dos Seis Caminhos",
 		"Brinco do Vazio",
 	},
 	colar = {
 		"Colar de Contas",
-		"Colar de Prata",
 		"Colar de Jade",
 		"Colar das Sombras",
-		"Colar do Sábio",
 		"Colar do Dragão",
 		"Colar dos Seis Caminhos",
 		"Colar do Vazio",
 	},
 	bracelete = {
 		"Bracelete de Couro",
-		"Bracelete de Ferro",
 		"Bracelete de Jade",
 		"Bracelete das Sombras",
-		"Bracelete do Trovão",
 		"Bracelete do Dragão",
 		"Bracelete dos Seis Caminhos",
 		"Bracelete do Vazio",
 	},
 	cinto = {
 		"Faixa de Pano",
-		"Cinto de Couro",
 		"Cinto Ninja",
 		"Cinto das Sombras",
-		"Cinto do Trovão",
 		"Cinto do Dragão",
 		"Cinto dos Seis Caminhos",
 		"Cinto do Vazio",
 	},
 	broche = {
 		"Broche de Madeira",
-		"Broche de Bronze",
 		"Broche de Jade",
 		"Broche das Sombras",
-		"Broche do Sábio",
 		"Broche do Dragão",
 		"Broche dos Seis Caminhos",
 		"Broche do Vazio",
 	},
 	arma = {
 		"Kunai Enferrujada",
-		"Kunai de Aço",
 		"Katana Afiada",
 		"Lâmina das Sombras",
-		"Espada do Trovão",
 		"Lâmina do Dragão",
 		"Espada dos Seis Caminhos",
 		"Lâmina do Vazio",
 	},
 	elmo = {
 		"Bandana de Pano",
-		"Bandana Reforçada",
 		"Máscara ANBU",
 		"Elmo do Crepúsculo",
-		"Coroa do Sábio",
 		"Máscara do Dragão",
 		"Coroa dos Seis Caminhos",
 		"Máscara do Vazio",
 	},
 	armadura = {
 		"Colete de Treino",
-		"Colete de Chunin",
 		"Armadura ANBU",
 		"Manto da Katsuki",
-		"Manto do Sábio",
 		"Armadura do Dragão",
 		"Manto dos Seis Caminhos",
 		"Manto do Vazio",
 	},
 	botas = {
 		"Sandálias Gastas",
-		"Sandálias Ninja",
 		"Botas Silenciosas",
 		"Botas do Vento",
-		"Botas do Relâmpago",
 		"Botas do Dragão",
 		"Botas dos Seis Caminhos",
 		"Botas do Vazio",
@@ -515,65 +497,53 @@ end
 Config.SlotsDeClasse = { arma = true, armaSec = true, elmo = true, armadura = true, luvas = true, calca = true }
 Config.ChanceClassePropria = 0.6 -- 60% dos drops são da sua classe; o resto é de outra (serve para síntese)
 
--- Nome dos itens exclusivos de cada classe (do tier 1 ao 8)
+-- Nome dos itens exclusivos de cada classe (do tier 1 ao 6; o Secreto tem nome próprio)
 Config.NomesClasse = {
 	guerreiro = {
 		armaSec = {
 			"Escudo de Madeira",
-			"Escudo de Ferro",
 			"Escudo ANBU",
 			"Escudo das Sombras",
-			"Escudo do Trovão",
 			"Escudo do Dragão",
 			"Escudo dos Seis Caminhos",
 			"Escudo do Vazio",
 		},
 		luvas = {
 			"Luvas de Pano",
-			"Manoplas de Ferro",
 			"Manoplas ANBU",
 			"Manoplas do Crepúsculo",
-			"Manoplas do Trovão",
 			"Manoplas do Dragão",
 			"Manoplas dos Seis Caminhos",
 			"Manoplas do Vazio",
 		},
 		calca = {
 			"Calça de Treino",
-			"Grevas de Ferro",
 			"Grevas ANBU",
 			"Grevas do Crepúsculo",
-			"Grevas do Trovão",
 			"Grevas do Dragão",
 			"Grevas dos Seis Caminhos",
 			"Grevas do Vazio",
 		},
 		arma = {
 			"Espada Enferrujada",
-			"Espada de Aço",
 			"Katana Afiada",
 			"Lâmina das Sombras",
-			"Espada do Trovão",
 			"Lâmina do Dragão",
 			"Espada dos Seis Caminhos",
 			"Lâmina do Vazio",
 		},
 		elmo = {
 			"Bandana de Pano",
-			"Elmo de Ferro",
 			"Elmo ANBU",
 			"Elmo do Crepúsculo",
-			"Elmo do Trovão",
 			"Elmo do Dragão",
 			"Elmo dos Seis Caminhos",
 			"Elmo do Vazio",
 		},
 		armadura = {
 			"Colete de Treino",
-			"Peitoral de Ferro",
 			"Armadura ANBU",
 			"Armadura do Crepúsculo",
-			"Armadura do Trovão",
 			"Armadura do Dragão",
 			"Armadura dos Seis Caminhos",
 			"Armadura do Vazio",
@@ -582,60 +552,48 @@ Config.NomesClasse = {
 	cacador = {
 		armaSec = {
 			"Aljava de Bambu",
-			"Aljava de Couro",
 			"Aljava do Caçador",
 			"Aljava das Sombras",
-			"Aljava do Vento",
 			"Aljava do Dragão",
 			"Aljava dos Seis Caminhos",
 			"Aljava do Vazio",
 		},
 		luvas = {
 			"Luvas de Pano",
-			"Luvas de Couro",
 			"Luvas do Caçador",
 			"Luvas do Crepúsculo",
-			"Luvas do Vento",
 			"Luvas do Dragão",
 			"Luvas dos Seis Caminhos",
 			"Luvas do Vazio",
 		},
 		calca = {
 			"Calça de Pano",
-			"Calça de Couro",
 			"Calça do Caçador",
 			"Calça do Crepúsculo",
-			"Calça do Vento",
 			"Calça do Dragão",
 			"Calça dos Seis Caminhos",
 			"Calça do Vazio",
 		},
 		arma = {
 			"Arco de Bambu",
-			"Arco Curto",
 			"Arco Longo",
 			"Arco das Sombras",
-			"Arco do Vento",
 			"Arco do Dragão",
 			"Arco dos Seis Caminhos",
 			"Arco do Vazio",
 		},
 		elmo = {
 			"Capuz de Pano",
-			"Capuz de Couro",
 			"Máscara do Caçador",
 			"Capuz do Crepúsculo",
-			"Capuz do Vento",
 			"Máscara do Dragão",
 			"Capuz dos Seis Caminhos",
 			"Máscara do Vazio",
 		},
 		armadura = {
 			"Gibão de Pano",
-			"Colete de Couro",
 			"Couraça do Caçador",
 			"Manto do Crepúsculo",
-			"Manto do Vento",
 			"Couraça do Dragão",
 			"Manto dos Seis Caminhos",
 			"Couraça do Vazio",
@@ -644,60 +602,48 @@ Config.NomesClasse = {
 	mago = {
 		armaSec = {
 			"Pergaminho Velho",
-			"Grimório de Aprendiz",
 			"Orbe de Chakra",
 			"Grimório das Sombras",
-			"Orbe do Trovão",
 			"Grimório do Dragão",
 			"Orbe dos Seis Caminhos",
 			"Grimório do Vazio",
 		},
 		luvas = {
 			"Luvas de Seda",
-			"Luvas de Aprendiz",
 			"Luvas de Chakra",
 			"Luvas do Crepúsculo",
-			"Luvas do Sábio",
 			"Luvas do Dragão",
 			"Luvas dos Seis Caminhos",
 			"Luvas do Vazio",
 		},
 		calca = {
 			"Calça de Seda",
-			"Calça de Aprendiz",
 			"Saia de Chakra",
 			"Calça do Crepúsculo",
-			"Calça do Sábio",
 			"Calça do Dragão",
 			"Calça dos Seis Caminhos",
 			"Calça do Vazio",
 		},
 		arma = {
 			"Cajado de Bambu",
-			"Cajado de Carvalho",
 			"Cajado de Chakra",
 			"Cetro das Sombras",
-			"Cajado do Trovão",
 			"Cetro do Dragão",
 			"Cajado dos Seis Caminhos",
 			"Cetro do Vazio",
 		},
 		elmo = {
 			"Chapéu de Aprendiz",
-			"Chapéu de Seda",
 			"Tiara de Chakra",
 			"Chapéu do Crepúsculo",
-			"Coroa do Sábio",
 			"Tiara do Dragão",
 			"Coroa dos Seis Caminhos",
 			"Coroa do Vazio",
 		},
 		armadura = {
 			"Túnica de Aprendiz",
-			"Túnica de Seda",
 			"Manto de Chakra",
 			"Manto do Crepúsculo",
-			"Manto do Sábio",
 			"Manto do Dragão",
 			"Manto dos Seis Caminhos",
 			"Manto do Vazio",
@@ -801,13 +747,12 @@ Config.Avatares = {
 	ChanceChefe = 0.01, -- 1% por vitória contra o Pen
 	OuroRepetido = 50, -- se já tiver o avatar, vira ouro (x nível da fase)
 	-- raridade do avatar de cada fase (1-1 até 1-10)
-	Raridade = { "comum", "comum", "comum", "incomum", "incomum", "raro", "raro", "epico", "lendario", "secreto" },
+	Raridade = { "comum", "comum", "comum", "raro", "raro", "raro", "raro", "ultraRaro", "lendario", "secreto" },
 	-- buff do avatar em uso, pela raridade
 	Buff = {
 		comum = { danoPct = 0.02, texto = "+2% de dano" },
-		incomum = { danoPct = 0.04, vidaPct = 0.02, texto = "+4% dano +2% vida" },
-		raro = { danoPct = 0.06, vidaPct = 0.05, texto = "+6% dano +5% vida" },
-		epico = { danoPct = 0.10, vidaPct = 0.08, critico = 0.02, texto = "+10% dano +8% vida +2% crít." },
+		raro = { danoPct = 0.05, vidaPct = 0.04, texto = "+5% dano +4% vida" },
+		ultraRaro = { danoPct = 0.10, vidaPct = 0.08, critico = 0.02, texto = "+10% dano +8% vida +2% crít." },
 		lendario = {
 			danoPct = 0.15,
 			vidaPct = 0.12,
@@ -832,16 +777,16 @@ Config.BauEstagio = {
 }
 
 -- Venda automática: itens dessas raridades (e abaixo) viram ouro na hora (fora de conjuntos)
-Config.AutoVendaOpcoes = { "nada", "comum", "incomum", "raro" }
+Config.AutoVendaOpcoes = { "nada", "comum", "raro" }
 
 Config.DropsChefe = {
 	Ouro = 150,
 	-- sempre cai 1 equipamento, sorteado por estas chances
 	-- (o equipamento garantido usa as chances da dificuldade, uma raridade acima)
-	Equipamento = { { "epico", 0.75 }, { "lendario", 0.22 }, { "mitico", 0.03 } },
+	Equipamento = { { "ultraRaro", 0.75 }, { "lendario", 0.25 } }, -- (o código ainda não usa esta tabela)
 	-- itens especiais com chance própria
 	Especiais = {
-		{ nome = "Lâmina de Chakra Negro", slot = "arma", raridade = "mitico", chance = 0.004, icone = "🗡️" },
+		{ nome = "Lâmina de Chakra Negro", slot = "arma", raridade = "lendario", chance = 0.004, icone = "🗡️" },
 		-- Secretos (preto): 1 por chefe, só na fase dele (soFase). O nome aparece "???" até dropar.
 		{
 			nome = "Rinnegan",
@@ -871,7 +816,7 @@ Config.DropsChefe = {
 ------------------------------------------------------------------------
 -- Loot
 ------------------------------------------------------------------------
-Config.ChanceDrop = 0.03 -- 3% dos monstros dropam um equipamento (item é raro!)
+Config.ChanceDrop = 0.04 -- 4% dos monstros dropam um equipamento (item é raro!)
 
 -- Nível do item que cai: mistura o nível do inimigo com o do herói, com variação.
 -- Fórmula provisória, ver Quadro de Avisos.
@@ -881,8 +826,10 @@ Config.ItemNivel = {
 	Variacao = 2, -- até 2 níveis para mais ou para menos
 	Crescimento = 1.06, -- cada nível do item multiplica a força por 1,06
 }
-Config.LimiteInventario = 40 -- passou disso, o item vira ouro automaticamente
+Config.LimiteInventario = 80 -- passou disso, o item vira ouro (13 espaços x síntese de 6 pede mochila grande)
 
+-- 7 tiers (pedido do dono). Índice: 1 Comum, 2 Raro, 3 Ultra Raro, 4 Lendário, 5 Imortal, 6 Divino, 7 Secreto.
+-- Saves antigos (9 tiers) são convertidos no Salvamento: incomum -> raro, epico -> ultraRaro, mitico -> lendario.
 Config.Raridades = {
 	{
 		id = "comum",
@@ -894,63 +841,45 @@ Config.Raridades = {
 		material = "de Madeira",
 	},
 	{
-		id = "incomum",
-		encaixes = 1, -- quantas joias cabem
-		nome = "Incomum",
-		peso = 26,
-		mult = 1.6,
-		cor = Color3.fromRGB(90, 200, 100),
-		material = "de Ferro",
-	},
-	{
 		id = "raro",
-		encaixes = 1, -- quantas joias cabem
+		encaixes = 1,
 		nome = "Raro",
-		peso = 9,
-		mult = 2.5,
+		peso = 18,
+		mult = 2.0,
 		cor = Color3.fromRGB(70, 150, 255),
 		material = "de Cristal",
 	},
 	{
-		id = "epico",
-		encaixes = 2, -- quantas joias cabem
-		nome = "Épico",
-		peso = 2.5,
+		id = "ultraRaro",
+		encaixes = 2,
+		nome = "Ultra Raro",
+		peso = 3.5,
 		mult = 4.0,
 		cor = Color3.fromRGB(175, 90, 255),
 		material = "das Estrelas",
 	},
 	{
 		id = "lendario",
-		encaixes = 2, -- quantas joias cabem
+		encaixes = 3,
 		nome = "Lendário",
-		peso = 0.5,
-		mult = 7.0,
+		peso = 0.4,
+		mult = 8.0,
 		cor = Color3.fromRGB(255, 160, 40),
 		material = "do Abismo",
 	},
 	{
-		id = "mitico",
-		encaixes = 3, -- quantas joias cabem
-		nome = "Mítico",
-		peso = 0, -- não cai de monstro comum: só do chefe ou da forja
-		mult = 12.0,
-		cor = Color3.fromRGB(255, 70, 110),
-		material = "Mítico",
-	},
-	{
 		id = "imortal",
-		encaixes = 3, -- quantas joias cabem
+		encaixes = 3,
 		nome = "Imortal",
-		peso = 0, -- só da forja (3 Míticos). Chance de cair: a decidir (Quadro de Avisos)
-		mult = 20.0,
+		peso = 0, -- só da síntese (6 Lendários) ou da Super Síntese
+		mult = 18.0,
 		cor = Color3.fromRGB(40, 225, 210), -- turquesa brilhante
 		material = "Imortal",
 		forjavel = false, -- o Imortal não vira Divino na forja
 	},
 	{
 		id = "divino",
-		encaixes = 4, -- quantas joias cabem
+		encaixes = 4,
 		nome = "Divino",
 		peso = 0, -- só itens especiais de chefe, MUITO raros
 		mult = 30.0,
@@ -961,7 +890,7 @@ Config.Raridades = {
 	},
 	{
 		id = "secreto",
-		encaixes = 4, -- quantas joias cabem
+		encaixes = 4,
 		nome = "Secreto",
 		peso = 0, -- só o item Secreto de cada chefe (ver Config.DropsChefe.Especiais)
 		mult = 50.0,
@@ -971,6 +900,13 @@ Config.Raridades = {
 		forjavel = false,
 	},
 }
+-- A arte 3D e os efeitos (ItemArte, EfeitosDrop, cartões) foram desenhados na escala antiga de 9 tiers.
+-- TierVisual converte o tier novo para essa escala: Comum 1, Raro 3, Ultra Raro 4, Lendário 5,
+-- Imortal 7, Divino 8, Secreto 9. Use sempre que passar o índice da raridade para a arte.
+Config.TierVisualMapa = { 1, 3, 4, 5, 7, 8, 9 }
+function Config.TierVisual(ri)
+	return Config.TierVisualMapa[ri or 1] or 1
+end
 
 -- Cada parte do equipamento melhora uma coisa diferente.
 -- Espaços de equipamento (estilo TBH / WOG): armas, armadura completa e 6 acessórios.
@@ -1123,7 +1059,7 @@ Config.Slots = {
 -- Forja: junta itens iguais em raridade para criar 1 item da raridade de cima.
 Config.Forja = {
 	Quantidade = 6, -- quantos itens do mesmo tier entram (pedido do dono)
-	Custo = { comum = 10, incomum = 30, raro = 90, epico = 250, lendario = 700, mitico = 2000 }, -- ouro por forja (nível 1)
+	Custo = { comum = 10, raro = 60, ultraRaro = 250, lendario = 2000 }, -- ouro por forja (nível 1)
 	CustoCrescimento = 1.06, -- o preço multiplica por isto a cada nível do item
 	-- Síntese com sorte (estilo TBH): o resultado pode pular raridades ou até cair uma
 	Sorte = {
@@ -1144,10 +1080,10 @@ end
 -- Custa ouro + Pergaminhos de Gravação (drop raro de monstro, certo no baú do chefe e da Alquimia).
 Config.Gravacao = {
 	Linhas = 2,
-	RaridadeMinima = 7, -- só itens Imortal ou acima podem ser gravados
+	RaridadeMinima = 5, -- só itens Imortal ou acima podem ser gravados
 	ChanceDropPergaminho = 0.01, -- por monstro comum
 	PergaminhosChefe = { 2, 4 }, -- baú do chefe dá entre 2 e 4
-	PergaminhosAlquimia = { raro = 1, epico = 1, lendario = 2, mitico = 3, imortal = 5, divino = 8, secreto = 10 },
+	PergaminhosAlquimia = { raro = 1, ultraRaro = 1, lendario = 3, imortal = 5, divino = 8, secreto = 10 },
 	CustoPergaminhos = 1, -- por gravação (regravar custa o dobro)
 	-- grupo de cada slot e os atributos possíveis (valor base de uma gravação "Boa" num item Comum)
 	GrupoDoSlot = {
@@ -1221,13 +1157,13 @@ function Config.QualidadeGravacao(id)
 	end
 	return nil
 end
--- valor final da linha: base x qualidade x bônus da raridade do item (índice 1..9)
+-- valor final da linha: base x qualidade x bônus da raridade do item (índice 1..7)
 function Config.ValorGravacao(base, qualidadeMult, raridadeIndice)
-	return base * qualidadeMult * (1 + 0.15 * ((raridadeIndice or 1) - 1))
+	return base * qualidadeMult * (1 + 0.225 * ((raridadeIndice or 1) - 1))
 end
 -- ouro por gravação (regravar uma linha já gravada custa o dobro)
 function Config.CustoGravacao(nivel, raridadeIndice, regravar)
-	local c = 50 * 1.06 ^ ((nivel or 1) - 1) * (1 + 0.5 * ((raridadeIndice or 1) - 1))
+	local c = 50 * 1.06 ^ ((nivel or 1) - 1) * (1 + 0.75 * ((raridadeIndice or 1) - 1))
 	return math.floor(c * (regravar and 2 or 1) + 0.5)
 end
 -- texto curto de uma linha gravada, ex.: "+12% Dano" ou "+3 Velocidade"
@@ -1242,11 +1178,9 @@ end
 -- Quanto ouro um item vale ao vender
 Config.ValorVenda = {
 	comum = 3,
-	incomum = 8,
-	raro = 20,
-	epico = 50,
-	lendario = 150,
-	mitico = 400,
+	raro = 12,
+	ultraRaro = 50,
+	lendario = 200,
 	imortal = 1200,
 	divino = 4000,
 	secreto = 8000,
