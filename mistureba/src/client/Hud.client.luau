@@ -1194,7 +1194,7 @@ local function itemLoja(
 end
 
 local ordemLoja = 1
-do
+if Config.Produtos.pacote.id ~= 0 then
 	local p = Config.Produtos.pacote
 	itemLoja(
 		ordemLoja,
@@ -1215,8 +1215,10 @@ for _, chave in { "vip", "sortedupla", "mochila", "rapido", "cadeado", "basegran
 end
 for _, chave in { "presentevip", "presentesorte" } do
 	local p = (Config.Produtos :: any)[chave]
-	itemLoja(ordemLoja, p.nome, p.descricao, p.preco, p.id, false, chave, nil)
-	ordemLoja += 1
+	if p.id ~= 0 then -- só aparece depois de criado no Creator Hub
+		itemLoja(ordemLoja, p.nome, p.descricao, p.preco, p.id, false, chave, nil)
+		ordemLoja += 1
+	end
 end
 for _, chave in { "pocao", "sorte", "ovoarcoiris", "presente", "moedas" } do
 	local p = Config.Produtos[chave]
