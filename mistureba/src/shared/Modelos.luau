@@ -791,6 +791,82 @@ end
 
 -- Versão para carregar na cabeça (roubo): menor, sem pedestal, placa, luzes nem partículas,
 -- para não virar um bolo de efeitos em cima do jogador.
+-- Brilho de quem está carregando uma Mistureba: todo mundo vê de longe que é rara.
+-- Leve (poucas partículas): Raro ganha luz e anel; Épico + brilhinhos;
+-- Lendária para cima + coluna de luz e plaquinha com o nome da raridade.
+local TEX_BRILHO = "rbxasset://textures/particles/sparkles_main.dds"
+local function auraCarregada(modelo: Model, corpo: BasePart, id: string)
+	local def = Config.PorId[id]
+	if not def then
+		return
+	end
+	local info = Config.Raridades[def.raridade]
+	local nivel = table.find(Config.OrdemRaridades, def.raridade) or 1
+	if nivel < 2 then
+		return
+	end
+	local cor = info.cor
+	local luz = Instance.new("PointLight")
+	luz.Color = cor
+	luz.Range = 8 + nivel * 3
+	luz.Brightness = 1 + nivel * 0.5
+	luz.Parent = corpo
+	-- anel brilhando embaixo dos pés
+	local caixa, tamanho = modelo:GetBoundingBox()
+	local anel = Instance.new("Part")
+	anel.Name = "AnelRaro"
+	anel.Shape = Enum.PartType.Cylinder
+	local largura = math.max(tamanho.X, tamanho.Z) * 0.95
+	anel.Size = Vector3.new(0.12, largura, largura)
+	anel.Color = cor
+	anel.Material = Enum.Material.Neon
+	anel.Transparency = 0.35
+	anel.CanCollide = false
+	anel.CanTouch = false
+	anel.CanQuery = false
+	anel.Massless = true
+	anel.CastShadow = false
+	anel.CFrame = CFrame.new(caixa.Position.X, caixa.Position.Y - tamanho.Y / 2, caixa.Position.Z)
+		* CFrame.Angles(0, 0, math.pi / 2)
+	anel.Parent = modelo
+	soldar(corpo, anel)
+	if nivel >= 3 then
+		local brilhos = Instance.new("ParticleEmitter")
+		brilhos.Name = "BrilhoCarga"
+		brilhos.Texture = TEX_BRILHO
+		brilhos.Color = ColorSequence.new(cor, Color3.new(1, 1, 1))
+		brilhos.Size = NumberSequence.new(0.5, 0)
+		brilhos.Lifetime = NumberRange.new(0.6, 1.1)
+		brilhos.Rate = 4 + nivel * 3
+		brilhos.Speed = NumberRange.new(1.5, 3)
+		brilhos.SpreadAngle = Vector2.new(180, 180)
+		brilhos.LightEmission = 1
+		brilhos.Parent = corpo
+	end
+	if nivel >= 4 then
+		local coluna = Instance.new("ParticleEmitter")
+		coluna.Name = "ColunaCarga"
+		coluna.Texture = TEX_BRILHO
+		coluna.Color = ColorSequence.new(cor)
+		coluna.Size = NumberSequence.new(1.6, 0.3)
+		coluna.Transparency = NumberSequence.new(0.25, 1)
+		coluna.Lifetime = NumberRange.new(1.4, 1.8)
+		coluna.Rate = 10 + (nivel - 4) * 6
+		coluna.Speed = NumberRange.new(10, 14)
+		coluna.EmissionDirection = Enum.NormalId.Top
+		coluna.SpreadAngle = Vector2.new(4, 4)
+		coluna.LightEmission = 1
+		coluna.LockedToPart = false
+		coluna.Parent = corpo
+		local titulos = { lendario = "LENDÁRIA!", mitico = "MÍTICA!!", secreto = "SECRETA!!!" }
+		placa(
+			corpo,
+			{ { texto = titulos[def.raridade] or info.nome, cor = cor, tamanho = 26 } },
+			tamanho.Y / 2 + 1.2
+		)
+	end
+end
+
 function Criaturas.modeloCarregar(id: string): Model
 	local modelo = Criaturas.modelo(id)
 	for _, d in modelo:GetDescendants() do
@@ -811,6 +887,7 @@ function Criaturas.modeloCarregar(id: string): Model
 		local caixa, tamanho = modelo:GetBoundingBox()
 		local fundo = caixa.Position.Y - tamanho.Y / 2 - corpo.Position.Y
 		corpo.PivotOffset = CFrame.new(0, 1.8 + corpo.Size.Y / 2 + fundo, 0)
+		auraCarregada(modelo, corpo, id)
 	end
 	return modelo
 end

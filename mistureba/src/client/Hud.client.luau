@@ -79,10 +79,25 @@ local function botao(pai: Instance, texto: string, cor: Color3, props: { [string
 	for k, v in props or {} do
 		(b :: any)[k] = v
 	end
-	-- pulinho ao clicar
+	-- brilho de "bala": claro em cima, um pouco mais escuro embaixo (funciona com qualquer cor)
+	local brilho = Instance.new("UIGradient")
+	brilho.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(235, 235, 235)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(175, 175, 175)),
+	})
+	brilho.Rotation = 90
+	brilho.Parent = b
+	local escala = Instance.new("UIScale")
+	escala.Parent = b
+	-- cresce um pouco com o mouse em cima e dá um pulinho ao clicar
+	b.MouseEnter:Connect(function()
+		TweenService:Create(escala, TweenInfo.new(0.12), { Scale = 1.05 }):Play()
+	end)
+	b.MouseLeave:Connect(function()
+		TweenService:Create(escala, TweenInfo.new(0.12), { Scale = 1 }):Play()
+	end)
 	b.MouseButton1Down:Connect(function()
-		local escala = b:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
-		escala.Parent = b
 		escala.Scale = 0.9
 		TweenService:Create(escala, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 	end)
@@ -423,17 +438,36 @@ local function novoPainel(titulo: string, cor: Color3): (Frame, ScrollingFrame)
 	painel.AnchorPoint = Vector2.new(0.5, 0.5)
 	painel.Position = UDim2.fromScale(0.5, 0.52)
 	painel.Size = UDim2.fromOffset(620, 460)
-	painel.BackgroundColor3 = COR_FUNDO
+	painel.BackgroundColor3 = Color3.new(1, 1, 1)
 	painel.Visible = false
 	cantos(painel, 18)
 	borda(painel, cor, 4)
 	painel.Parent = tela
+	local fundo = Instance.new("UIGradient")
+	fundo.Color = ColorSequence.new(Color3.fromRGB(58, 46, 104), Color3.fromRGB(28, 24, 50))
+	fundo.Rotation = 90
+	fundo.Parent = painel
+
+	-- faixa colorida do título
+	local cabecalho = Instance.new("Frame")
+	cabecalho.Size = UDim2.new(1, 0, 0, 60)
+	cabecalho.BackgroundColor3 = cor
+	cabecalho.BorderSizePixel = 0
+	cantos(cabecalho, 18)
+	cabecalho.Parent = painel
+	local corCabecalho = Instance.new("UIGradient")
+	corCabecalho.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 150))
+	corCabecalho.Rotation = 90
+	corCabecalho.Transparency = NumberSequence.new(0.15, 0.55)
+	corCabecalho.Parent = cabecalho
 
 	rotulo(painel, {
 		Size = UDim2.new(1, -80, 0, 44),
 		Position = UDim2.fromOffset(16, 8),
-		Text = titulo,
-		TextColor3 = cor,
+		Text = string.upper(titulo),
+		TextColor3 = Color3.new(1, 1, 1),
+		TextStrokeTransparency = 0,
+		TextStrokeColor3 = cor:Lerp(Color3.new(0, 0, 0), 0.6),
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
 	local fechar = botao(painel, "X", COR_VERMELHO, {
@@ -523,6 +557,11 @@ local function cartao(pai: Instance, altura: number, ordem: number): Frame
 	f.BackgroundColor3 = COR_CARTAO
 	f.LayoutOrder = ordem
 	cantos(f, 12)
+	local luz = Instance.new("UIGradient")
+	luz.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 185, 215))
+	luz.Rotation = 90
+	luz.Parent = f
+	borda(f, Color3.fromRGB(95, 85, 150), 1.5)
 	f.Parent = pai
 	return f
 end
