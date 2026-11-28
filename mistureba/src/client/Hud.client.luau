@@ -334,6 +334,34 @@ local botaoMelhorar =
 	botao(menu, "MELHORAR", Color3.fromRGB(255, 160, 40), { Size = UDim2.fromOffset(120, 62), LayoutOrder = 9 })
 local botaoRoleta =
 	botao(menu, "ROLETA", Color3.fromRGB(255, 90, 160), { Size = UDim2.fromOffset(120, 62), LayoutOrder = 7 })
+-- ícone em cada botão do menu (emoji grande à esquerda do texto)
+for b, icone in
+	{
+		[botaoOvos] = "🥚",
+		[botaoFusao] = "🧪",
+		[botaoBase] = "🏠",
+		[botaoLoja] = "🛒",
+		[botaoDex] = "📖",
+		[botaoMissoes] = "📜",
+		[botaoTrocar] = "🤝",
+		[botaoMelhorar] = "⭐",
+		[botaoRoleta] = "🎡",
+	}
+do
+	local pad = b:FindFirstChildOfClass("UIPadding")
+	if pad then
+		pad.PaddingLeft = UDim.new(0, 40)
+	end
+	local figura = Instance.new("TextLabel")
+	figura.BackgroundTransparency = 1
+	figura.AnchorPoint = Vector2.new(0, 0.5)
+	figura.Position = UDim2.new(0, -36, 0.5, 0)
+	figura.Size = UDim2.fromOffset(34, 34)
+	figura.TextScaled = true
+	figura.Text = icone
+	figura.Parent = b
+end
+
 local alertaRoleta = rotulo(botaoRoleta, {
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.new(1, -4, 0, 4),

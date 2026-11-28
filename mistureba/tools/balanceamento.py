@@ -147,6 +147,7 @@ ROLETA = config("Roleta")
 VIP_MULT = config("VipMultiplicador")
 UPGRADES = {u["id"]: u for u in config("Upgrades")}
 CLIMAS = config("Climas")
+ESTEIRA = config("Esteira")
 CLIMA_POR_ID = {c["id"]: c for c in CLIMAS["lista"]}
 
 
@@ -383,6 +384,24 @@ def simular(seed: int, vip: bool, horas: float, marcos: list[int]):
             j.premio(max(MISSOES["premioMinimo"], j.renda() * MISSOES["premioSegundos"]))
             if missoes_feitas == MISSOES["porDia"]:
                 j.ganhar(sortear_peso(rng, OVOS[MISSOES["ovoFinal"]]["pesos"]), t)
+        # esteira: a cada intervalo passa uma Mistureba; compra se for melhor que a mais fraca
+        if t % int(ESTEIRA["intervalo"]) == 0:
+            rar = sortear_peso(rng, ESTEIRA["pesos"])
+            c = rng.choice(POR_RARIDADE[rar])
+            mut = sortear_mut_id(rng, 1.0, j.clima)
+            renda_c = c["renda"] * (MUT_POR_ID[mut]["multiplicador"] if mut else 1)
+            preco = max(ESTEIRA["precoMinimo"], renda_c * ESTEIRA["segundosPreco"])
+            fraca = min(b[1] for b in j.base) if len(j.base) >= j.vagas() else 0
+            if j.moedas >= preco and renda_c > fraca * 1.2:
+                j.moedas -= preco
+                j.dex.add(c["id"])
+                j.primeira.setdefault(rar, t)
+                if len(j.base) < j.vagas():
+                    j.base.append((rar, renda_c, c["id"]))
+                else:
+                    i = min(range(len(j.base)), key=lambda k: j.base[k][1])
+                    j.moedas += j.base[i][1] * VENDA_SEG
+                    j.base[i] = (rar, renda_c, c["id"])
         if t % 2 == 0:
             j.comprar(t)
         if t in marcos:

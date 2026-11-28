@@ -336,6 +336,132 @@ local function decorar(pasta: Folder)
 			cogumelo(p, 1.4)
 		end
 	end
+	-- caminhos de pedrinhas coloridas do campo até cada base (dá para ver para onde ir)
+	for i = 1, Mapa.NUM_BASES do
+		local a = (i - 1) / Mapa.NUM_BASES * math.pi * 2
+		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+		local inicio = Mapa.RAIO_CAMPO + 2
+		local fim = Mapa.RAIO_BASES - Mapa.TAMANHO_BASE.Z / 2
+		local meio = dir * (inicio + fim) / 2
+		bloco({
+			Name = "Caminho",
+			Size = Vector3.new(fim - inicio, 0.2, 9),
+			CFrame = CFrame.lookAt(meio + Vector3.new(0, 0.05, 0), meio + Vector3.new(0, 0.05, 0) + dir)
+				* CFrame.Angles(0, math.rad(90), 0),
+			Color = Color3.fromRGB(255, 240, 215),
+			Material = Enum.Material.Pavement,
+			CanCollide = false,
+			Parent = deco,
+		})
+		-- pedrinhas coloridas nas bordas do caminho
+		local passos = math.floor((fim - inicio) / 4)
+		for k = 0, passos do
+			for _, lado in { -1, 1 } do
+				local lateral = Vector3.new(-dir.Z, 0, dir.X) * 5.2 * lado
+				bloco({
+					Name = "Pedrinha",
+					Shape = Enum.PartType.Ball,
+					Size = Vector3.new(1.2, 1.2, 1.2),
+					CFrame = CFrame.new(dir * (inicio + k * 4) + lateral + Vector3.new(0, 0.2, 0)),
+					Color = CORES_ARCO[(k + i) % #CORES_ARCO + 1],
+					Material = Enum.Material.SmoothPlastic,
+					CanCollide = false,
+					CastShadow = false,
+					Parent = deco,
+				})
+			end
+		end
+	end
+
+	-- canteiros de flores espalhados na grama
+	local function flor(posicao: Vector3)
+		local cor = CORES_ARCO[aleatorio:NextInteger(1, #CORES_ARCO)]
+		bloco({
+			Name = "Caule",
+			Size = Vector3.new(0.25, 1.4, 0.25),
+			CFrame = CFrame.new(posicao + Vector3.new(0, 0.7, 0)),
+			Color = Color3.fromRGB(60, 160, 60),
+			CanCollide = false,
+			CastShadow = false,
+			Parent = deco,
+		})
+		bloco({
+			Name = "Flor",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(1.1, 1.1, 1.1),
+			CFrame = CFrame.new(posicao + Vector3.new(0, 1.5, 0)),
+			Color = cor,
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = deco,
+		})
+	end
+	for _ = 1, 26 do
+		local a = aleatorio:NextNumber(0, math.pi * 2)
+		local r = aleatorio:NextNumber(Mapa.RAIO_CAMPO + 8, 190)
+		local centro = Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
+		local livre = true
+		for i = 1, Mapa.NUM_BASES do
+			local ab = (i - 1) / Mapa.NUM_BASES * math.pi * 2
+			local pb = Vector3.new(math.cos(ab), 0, math.sin(ab)) * Mapa.RAIO_BASES
+			if (pb - centro).Magnitude < 36 then
+				livre = false
+			end
+		end
+		if livre then
+			for _ = 1, 6 do
+				flor(centro + Vector3.new(aleatorio:NextNumber(-3, 3), 0, aleatorio:NextNumber(-3, 3)))
+			end
+		end
+	end
+
+	-- nuvens fofas e balões flutuando no céu
+	for i = 1, 12 do
+		local a = i / 12 * math.pi * 2
+		local r = aleatorio:NextNumber(90, 200)
+		local base = Vector3.new(math.cos(a) * r, aleatorio:NextNumber(55, 80), math.sin(a) * r)
+		for k = 1, 4 do
+			bloco({
+				Name = "Nuvem",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.one * aleatorio:NextNumber(9, 15),
+				CFrame = CFrame.new(
+					base + Vector3.new(k * 6 - 15, aleatorio:NextNumber(-2, 2), aleatorio:NextNumber(-3, 3))
+				),
+				Color = Color3.fromRGB(255, 255, 255),
+				Material = Enum.Material.SmoothPlastic,
+				CanCollide = false,
+				CastShadow = false,
+				Parent = deco,
+			})
+		end
+	end
+	for i = 1, 10 do
+		local a = i / 10 * math.pi * 2 + 0.3
+		local p = Vector3.new(math.cos(a) * 75, aleatorio:NextNumber(28, 42), math.sin(a) * 75)
+		local balao = bloco({
+			Name = "Balao",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(5, 6, 5),
+			CFrame = CFrame.new(p),
+			Color = CORES_ARCO[i % #CORES_ARCO + 1],
+			Material = Enum.Material.Glass,
+			CanCollide = false,
+			Parent = deco,
+		})
+		balao.Reflectance = 0.2
+		bloco({
+			Name = "Fio",
+			Size = Vector3.new(0.1, 8, 0.1),
+			CFrame = CFrame.new(p - Vector3.new(0, 7, 0)),
+			Color = Color3.fromRGB(255, 255, 255),
+			CanCollide = false,
+			CastShadow = false,
+			Parent = deco,
+		})
+	end
+
 	for i = 1, 24 do
 		local a = i / 24 * math.pi * 2 + aleatorio:NextNumber(-0.1, 0.1)
 		local r = aleatorio:NextNumber(165, 195)
@@ -370,7 +496,7 @@ function Mapa.construir(): { Base }
 		Name = "Grama",
 		Size = Vector3.new(420, 4, 420),
 		CFrame = CFrame.new(0, -2, 0),
-		Color = Color3.fromRGB(110, 200, 90),
+		Color = Color3.fromRGB(120, 215, 100),
 		Material = Enum.Material.Grass,
 		Parent = pasta,
 	})

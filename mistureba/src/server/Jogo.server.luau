@@ -16,6 +16,7 @@ local Mapa = require(script.Parent.Mapa)
 local Criaturas = require(script.Parent.Criaturas)
 local Loja = require(script.Parent.Loja)
 local Troca = require(script.Parent.Troca)
+local Esteira = require(script.Parent.Esteira)
 
 local rng = Random.new()
 
@@ -1928,6 +1929,40 @@ Troca.iniciar({
 		if estado then
 			estado.sujo = true
 		end
+	end,
+})
+
+Esteira.iniciar({
+	sortear = function(raridade: string): string
+		return sortearCriatura(raridade, true, nil, true)
+	end,
+	comprar = function(jogador: Player, id: string, preco: number): boolean
+		local estado, perfil = estados[jogador], Dados.obter(jogador)
+		if not estado or not perfil or not liberado(estado, "esteira", 0.3) then
+			return false
+		end
+		if perfil.moedas < preco then
+			aviso(jogador, "Faltam " .. Util.numero(preco - perfil.moedas) .. " moedas para essa!")
+			return false
+		end
+		perfil.moedas -= preco
+		darCriatura(jogador, id, true)
+		local def = Config.PorId[Util.idBase(id)]
+		local info = Config.Raridades[def.raridade]
+		aviso(jogador, "Você comprou " .. def.nome .. "! Ela foi para a sua base.", info.cor)
+		local ordem = table.find(Config.OrdemRaridades, def.raridade) or 1
+		if ordem >= (table.find(Config.OrdemRaridades, "lendario") or 4) then
+			evAnuncio:FireAllClients(
+				jogador.DisplayName .. " comprou " .. def.nome .. " (" .. info.nome .. ") no desfile!",
+				info.cor,
+				def.raridade
+			)
+		end
+		estado.sujo = true
+		return true
+	end,
+	anunciar = function(texto: string, cor: Color3, tipo: string?)
+		evAnuncio:FireAllClients(texto, cor, tipo)
 	end,
 })
 

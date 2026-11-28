@@ -1,0 +1,596 @@
+# Modela as 13 Misturebas raras (Lendárias, Míticas e Secretas) para o jogo.
+# Uso:
+#   blender -b --python raras.py -- exportar <saida.glb>      -> arquivo para importar no Studio
+#   blender -b --python raras.py -- previa <saida.png> [id]   -> foto de todas (ou de uma)
+# Cada Mistureba vira um vazio com o nome do id. As peças são juntadas por cor e material
+# e o nome de cada malha diz como pintar no Roblox: "<papel>__RRGGBB__<Material>".
+# Frente = -Y no Blender. O código do jogo vira a malha para a frente certa sozinho.
+import bpy, bmesh, math, sys, random
+from mathutils import Vector, Matrix
+
+argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["previa", "raras.png"]
+MODO, SAIDA = argv[0], argv[1]
+SO = argv[2] if len(argv) > 2 else None
+random.seed(3)
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+sc = bpy.context.scene
+
+# ---------------- registro das peças ----------------
+PECAS = []  # (obj, cor_hex, material, papel)
+
+
+def hexc(h):
+    h = h.lstrip("#")
+    r, g, b = (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    f = lambda c: c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    return (f(r), f(g), f(b), 1.0)
+
+
+def _reg(ob, cor, matl, papel, sub):
+    for f in ob.data.polygons:
+        f.use_smooth = True
+    if sub:
+        m = ob.modifiers.new("sub", "SUBSURF")
+        m.levels = sub
+        m.render_levels = sub
+    PECAS.append((ob, cor.lstrip("#").lower(), matl, papel))
+    return ob
+
+
+def esfera(pos, esc, cor, matl="SmoothPlastic", rot=(0, 0, 0), papel="Peca", sub=1, seg=20):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=seg, ring_count=seg // 2, radius=1, location=pos, rotation=rot)
+    ob = bpy.context.object
+    ob.scale = esc
+    return _reg(ob, cor, matl, papel, sub)
+
+
+def caixa(pos, esc, cor, matl="SmoothPlastic", rot=(0, 0, 0), bevel=0.2, papel="Peca"):
+    bpy.ops.mesh.primitive_cube_add(size=2, location=pos, rotation=rot)
+    ob = bpy.context.object
+    ob.scale = esc
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    b = ob.modifiers.new("bev", "BEVEL")
+    b.width = min(bevel, min(esc) * 0.95)
+    b.segments = 3
+    return _reg(ob, cor, matl, papel, 0)
+
+
+def cilindro(pos, raio, alt, cor, matl="SmoothPlastic", rot=(0, 0, 0), verts=24, bevel=0.04, papel="Peca"):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=raio, depth=alt, location=pos, rotation=rot)
+    ob = bpy.context.object
+    if bevel:
+        b = ob.modifiers.new("bev", "BEVEL")
+        b.width = min(bevel, raio * 0.5, alt * 0.45)
+        b.segments = 2
+        b.limit_method = "ANGLE"
+    return _reg(ob, cor, matl, papel, 0)
+
+
+def cone(pos, r1, r2, alt, cor, matl="SmoothPlastic", rot=(0, 0, 0), verts=16, sub=1, papel="Peca"):
+    bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r1, radius2=r2, depth=alt, location=pos, rotation=rot)
+    ob = bpy.context.object
+    return _reg(ob, cor, matl, papel, sub)
+
+
+def toro(pos, R, r, cor, matl="SmoothPlastic", rot=(0, 0, 0), esc=(1, 1, 1), papel="Peca"):
+    bpy.ops.mesh.primitive_torus_add(major_radius=R, minor_radius=r, location=pos, rotation=rot, major_segments=32, minor_segments=10)
+    ob = bpy.context.object
+    ob.scale = esc
+    return _reg(ob, cor, matl, papel, 0)
+
+
+def raio_zigue(pos, alt, cor, rot=(0, 0, 0), esc=1.0):
+    """Raio (trovão) achatado, Neon."""
+    pts = [(-0.15, 0.5), (0.18, 0.5), (0.02, 0.1), (0.22, 0.1), (-0.2, -0.55), (-0.02, -0.08), (-0.2, -0.08)]
+    me = bpy.data.meshes.new("raio")
+    bm = bmesh.new()
+    vs = [bm.verts.new((x * alt * esc, 0, y * alt * esc)) for x, y in pts]
+    f = bm.faces.new(vs)
+    r = bmesh.ops.extrude_face_region(bm, geom=[f])
+    for v in [e for e in r["geom"] if isinstance(e, bmesh.types.BMVert)]:
+        v.co.y += 0.08 * alt
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new("raio", me)
+    bpy.context.collection.objects.link(ob)
+    ob.location = pos
+    ob.rotation_euler = rot
+    return _reg(ob, cor, "Neon", "Peca", 0)
+
+
+ESCURO = "1c1230"
+
+
+# ---------------- corpo padrão ----------------
+def bicho(cor, barriga, iris, rx=1.0, ry=0.92, rz=0.9, humor="feliz", bracos=True, pes=True, cor_pe=None, barriga_on=True):
+    zc = rz
+    esfera((0, 0, zc), (rx, ry, rz), cor, papel="Corpo", seg=28)
+    if barriga_on:
+        esfera((0, -ry * 0.5, zc - 0.28 * rz), (0.58 * rx, 0.46 * ry, 0.52 * rz), barriga, papel="Barriga")
+    cp = cor_pe or cor
+    for lado in (-1, 1):
+        if pes:
+            esfera((0.45 * lado * rx, -0.22, 0.12), (0.3, 0.36, 0.17), cp)
+        if bracos:
+            esfera((0.97 * lado * rx, -0.12, zc - 0.12), (0.19, 0.21, 0.29), cor, rot=(0, 0.5 * lado, 0))
+    rosto(rx, ry, rz, zc, iris, humor)
+    return zc, zc + rz
+
+
+def meia_lua(pos, larg, alt, prof, cor, papel="Boca", para_baixo=True, matl="SmoothPlastic"):
+    """Boca em D (sorrisão): meio disco extrudado."""
+    me = bpy.data.meshes.new("meialua")
+    bm = bmesh.new()
+    n = 14
+    vs = [bm.verts.new((larg * math.cos(math.pi + k / n * math.pi if para_baixo else k / n * math.pi), 0, alt * math.sin(math.pi + k / n * math.pi if para_baixo else k / n * math.pi))) for k in range(n + 1)]
+    f = bm.faces.new(vs)
+    r = bmesh.ops.extrude_face_region(bm, geom=[f])
+    for v in [e for e in r["geom"] if isinstance(e, bmesh.types.BMVert)]:
+        v.co.y += prof
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new("meialua", me)
+    bpy.context.collection.objects.link(ob)
+    ob.location = pos
+    return _reg(ob, cor, matl, papel, 0)
+
+
+def rosto(rx, ry, rz, zc, iris, humor="feliz"):
+    """Olhões de boneco de vinil. humor: feliz, uau, bravo, sorrisao, pisca, lingua."""
+
+    def sup(x, z):
+        k = 1 - (x / rx) ** 2 - ((z - zc) / rz) ** 2
+        return -ry * math.sqrt(max(k, 0.02))
+
+    for lado in (-1, 1):
+        x = 0.37 * rx * lado
+        z = zc + 0.15 * rz
+        y = sup(x, z)
+        if humor == "pisca" and lado == 1:
+            # olho fechado piscando: arquinho
+            for k in range(7):
+                t = (k / 6 - 0.5) * 2.2
+                esfera((x + math.sin(t) * 0.2 * rx, y - 0.02, z + math.cos(t) * 0.12 * rx - 0.06 * rx), (0.045 * rx, 0.04, 0.045 * rx), ESCURO, papel="Olho", sub=0, seg=10)
+        else:
+            esfera((x, y + 0.03, z), (0.28 * rx, 0.12 * rx, 0.34 * rx), ESCURO, rot=(0, 0, -0.3 * lado), papel="Olho")
+            esfera((x, y - 0.02, z - 0.12 * rx), (0.21 * rx, 0.07 * rx, 0.17 * rx), iris, papel="Iris")
+            esfera((x - 0.08 * rx, y - 0.09, z + 0.13 * rx), (0.1 * rx, 0.04 * rx, 0.11 * rx), "ffffff", "Neon", papel="Brilho", sub=0, seg=12)
+            esfera((x + 0.09 * rx, y - 0.09, z - 0.06 * rx), (0.045 * rx, 0.02 * rx, 0.045 * rx), "ffffff", "Neon", papel="Brilho", sub=0, seg=10)
+        xb = 0.64 * rx * lado
+        zb = zc - 0.12 * rz
+        esfera((xb, sup(xb, zb) + 0.04, zb), (0.18 * rx, 0.05 * rx, 0.11 * rx), "ff7fae", papel="Bochecha")
+        if humor == "bravo":
+            caixa((x, y - 0.07, z + 0.4 * rx), (0.22 * rx, 0.035, 0.05 * rx), ESCURO, rot=(0, -0.45 * lado, 0), bevel=0.02)
+    zb = zc - 0.28 * rz
+    yb = sup(0, zb)
+    if humor in ("sorrisao", "lingua", "pisca"):
+        meia_lua((0, yb + 0.06, zb + 0.06 * rx), 0.26 * rx, 0.2 * rx, -0.1, "5a1230")
+        esfera((0, yb - 0.02, zb - 0.07 * rx), (0.15 * rx, 0.06, 0.07 * rx), "ff6f95", papel="Lingua")
+        caixa((0, yb - 0.04, zb + 0.03 * rx), (0.14 * rx, 0.025, 0.035 * rx), "ffffff", bevel=0.01)
+        if humor == "lingua":
+            esfera((0.06 * rx, yb - 0.1, zb - 0.2 * rx), (0.11 * rx, 0.06, 0.14 * rx), "ff6f95", papel="Lingua", rot=(0.4, 0, 0))
+    else:
+        a = 0.16 if humor == "uau" else 0.1
+        esfera((0, yb + 0.02, zb), (0.22 * rx, 0.06 * rx, a * rx), "5a1230", papel="Boca")
+        esfera((0, yb - 0.005, zb - a * 0.45 * rx), (0.13 * rx, 0.05 * rx, 0.055 * rx), "ff6f95", papel="Lingua")
+
+
+def asa_morcego(lado, raiz, cor_osso, cor_membrana, tam=1.0):
+    """Asa de dragão: 3 dedos (ossos) e membranas entre eles."""
+    x0, y0, z0 = raiz
+    pontas = []
+    for k, ang in enumerate((25, 55, 85)):
+        a = math.radians(ang)
+        L = (1.5 - 0.25 * k) * tam
+        px, pz = x0 + lado * math.sin(a) * L, z0 + math.cos(a) * L
+        pontas.append((px, pz))
+        meio = ((x0 + px) / 2, (z0 + pz) / 2)
+        comp = math.hypot(px - x0, pz - z0)
+        cilindro((meio[0], y0, meio[1]), 0.05 * tam, comp, cor_osso, rot=(0, lado * a, 0), verts=10, bevel=0)
+        cone((px, y0, pz), 0.08 * tam, 0.0, 0.25 * tam, cor_osso, rot=(0, lado * a, 0), sub=0, verts=8)
+    # membranas (malha fina)
+    me = bpy.data.meshes.new("membrana")
+    bm = bmesh.new()
+    v0 = bm.verts.new((x0, y0 + 0.02, z0))
+    vs = [bm.verts.new((px, y0 + 0.02, pz)) for px, pz in pontas]
+    vb = bm.verts.new((x0 + lado * 0.55 * tam, y0 + 0.02, z0 - 0.35 * tam))
+    vm = [bm.verts.new(((pontas[i][0] + pontas[i + 1][0]) / 2 - lado * 0.12 * tam, y0 + 0.02, (pontas[i][1] + pontas[i + 1][1]) / 2 - 0.12 * tam)) for i in range(2)]
+    vmb = bm.verts.new(((pontas[0][0] + vb.co.x) / 2 - lado * 0.05, y0 + 0.02, (pontas[0][1] + vb.co.z) / 2))
+    bm.faces.new([v0, vs[0], vm[0], vs[1]])
+    bm.faces.new([v0, vs[1], vm[1], vs[2]])
+    bm.faces.new([v0, vb, vmb, vs[0]])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    r = bmesh.ops.extrude_face_region(bm, geom=list(bm.faces))
+    for v in [e for e in r["geom"] if isinstance(e, bmesh.types.BMVert)]:
+        v.co.y += 0.05
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new("membrana", me)
+    bpy.context.collection.objects.link(ob)
+    _reg(ob, cor_membrana, "SmoothPlastic", "Asa", 0)
+
+
+def asa_penas(lado, raiz, cores, tam=1.0, n=5, matl="SmoothPlastic", abre=1.0):
+    x0, y0, z0 = raiz
+    for k in range(n):
+        ang = math.radians(20 + k * 22 * abre)
+        L = (1.4 - 0.12 * k) * tam
+        cx, cz = x0 + lado * math.sin(ang) * L * 0.55, z0 + math.cos(ang) * L * 0.55
+        esfera((cx, y0 + 0.02 * k, cz), (0.2 * tam, 0.06, L * 0.55), cores[k % len(cores)], matl, rot=(0, lado * ang, 0), papel="Asa")
+
+
+def estrela4(pos, s, cor, rot=(0, 0, 0)):
+    for r in ((0, 0, 0), (0, math.pi / 2, 0)):
+        bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=0.22 * s, radius2=0, depth=2 * s, location=pos, rotation=r)
+        ob = bpy.context.object
+        ob.scale = (1, 0.35, 1)
+        _reg(ob, cor, "Neon", "Estrela", 0)
+
+
+def moeda_coroa(z, raio, cor_ouro, joias, y=0.05, pontas=5, alt=0.35):
+    cilindro((0, y, z), raio, alt, cor_ouro, "SmoothPlastic", bevel=0.05, verts=28)
+    for i in range(pontas):
+        a = i / pontas * math.tau + math.pi / 2
+        cone((raio * 0.92 * math.cos(a), y + raio * 0.92 * math.sin(a), z + alt * 0.5 + 0.18), 0.13, 0.03, 0.4, cor_ouro, sub=1, verts=10)
+        esfera((raio * 0.92 * math.cos(a), y + raio * 0.92 * math.sin(a), z + alt * 0.5 + 0.42), (0.07, 0.07, 0.07), "fff3b0", "Neon", sub=0, seg=10)
+    for i, cj in enumerate(joias):
+        a = -math.pi / 2 + (i - (len(joias) - 1) / 2) * 0.8
+        esfera((raio * math.cos(a) * 1.02, y + raio * math.sin(a) * 1.02, z), (0.1, 0.05, 0.11), cj, "Neon", sub=0, seg=12)
+
+
+# ---------------- as 13 ----------------
+def dragalaxia():
+    zc, topo = bicho("5a32a0", "c8a5ff", "cd6eff", humor="uau")
+    for lado in (-1, 1):
+        asa_morcego(lado, (0.6 * lado, 0.45, zc + 0.35), "3d2378", "8a55ff", tam=1.15)
+        cone((0.42 * lado, 0.05, topo - 0.08), 0.15, 0.0, 0.6, "ffd36b", rot=(0, 0.4 * lado, 0), sub=1)
+    # crista de estrelas
+    for i in range(5):
+        estrela4((0, 0.15 + i * 0.2, topo + 0.05 - i * 0.12), 0.22 - i * 0.02, "fff3a0")
+    # cauda com estrela na ponta
+    for i in range(4):
+        t = i / 3
+        esfera((0.2 * math.sin(t * 2), 0.8 + t * 0.7, zc - 0.5 + t * 0.6), (0.28 - 0.06 * i, 0.3 - 0.06 * i, 0.28 - 0.06 * i), "5a32a0")
+    estrela4((0.35, 1.6, zc + 0.2), 0.35, "ffd36b")
+    # pintinhas de galáxia
+    for i in range(14):
+        a, b = random.uniform(-2.4, 2.4), random.uniform(0.25, 1.65)
+        esfera((0.98 * math.sin(a), 0.9 * math.cos(a) * 0.95 + 0.04, b), (0.04, 0.04, 0.04), random.choice(["ffffff", "bfe9ff", "fff3a0"]), "Neon", sub=0, seg=8)
+
+
+def fenixicara():
+    # xícara embaixo, fênix saindo dela
+    cilindro((0, 0, 0.55), 1.05, 1.1, "fffaf2", bevel=0.12, verts=36)
+    toro((0, 0, 1.08), 1.0, 0.09, "fffaf2")
+    toro((1.15, 0, 0.6), 0.32, 0.09, "fffaf2", rot=(math.pi / 2, 0, 0))
+    toro((0, 0, 0.65), 1.06, 0.06, "ff7a3b")
+    cilindro((0, 0, 1.05), 0.98, 0.06, "6b3a1f", bevel=0)
+    zc, topo = 1.75, 2.55
+    esfera((0, 0, zc), (0.85, 0.78, 0.8), "ff7d37", papel="Corpo", seg=28)
+    esfera((0, -0.4, zc - 0.25), (0.5, 0.38, 0.42), "ffe196", papel="Barriga")
+    rosto(0.85, 0.78, 0.8, zc, "ffc83c", "sorrisao")
+    cone((0, -0.82, zc - 0.05), 0.12, 0.0, 0.3, "ffb23f", rot=(math.radians(90), 0, 0), sub=1)
+    # crista de fogo
+    for i, (dx, h, c) in enumerate([(0, 0.9, "ffd23a"), (-0.25, 0.65, "ff8a2a"), (0.25, 0.65, "ff8a2a"), (-0.45, 0.45, "ff4a2a"), (0.45, 0.45, "ff4a2a")]):
+        cone((dx, 0.05, topo + h * 0.4), 0.16, 0.0, h, c, "Neon", rot=(0, dx * 0.6, 0), sub=1)
+    for lado in (-1, 1):
+        asa_penas(lado, (0.6 * lado, 0.2, zc + 0.1), ["ff4a2a", "ff8a2a", "ffd23a"], tam=1.15, n=5, matl="Neon")
+    # vapor de chocolate
+    for i, (dx, dz, s) in enumerate([(-1.25, 1.4, 0.15), (-1.35, 1.7, 0.2)]):
+        esfera((dx, 0, dz), (s, s, s), "ffffff", "SmoothPlastic")
+
+
+def nuvemcornio():
+    zc = 0.95
+    esfera((0, 0, zc), (1.0, 0.92, 0.85), "fcfaff", papel="Corpo", seg=28)
+    for (dx, dy, dz, s) in [(-0.8, 0.2, 0.55, 0.5), (0.8, 0.2, 0.55, 0.5), (-0.55, 0.45, 1.35, 0.5), (0.55, 0.45, 1.35, 0.5), (0, 0.55, 1.6, 0.55), (-0.95, 0.4, 1.0, 0.42), (0.95, 0.4, 1.0, 0.42), (0, 0.8, 0.6, 0.6)]:
+        esfera((dx, dy, dz), (s, s, s), "fcfaff")
+    esfera((0, -0.48, zc - 0.25), (0.55, 0.42, 0.45), "ffe1f0", papel="Barriga")
+    rosto(1.0, 0.92, 0.85, zc, "ff78d2", "pisca")
+    # chifre espiral dourado brilhando
+    cone((0, -0.25, zc + 1.05), 0.17, 0.0, 0.95, "fff0a0", "Neon", rot=(-0.35, 0, 0), sub=1, verts=12)
+    for i in range(4):
+        toro((0, -0.25 - i * 0.07, zc + 0.75 + i * 0.2), 0.15 - i * 0.03, 0.025, "ffc83c", rot=(-0.35, 0, 0))
+    # crina arco-íris
+    for i, c in enumerate(["ff5d8f", "ffb03b", "ffe75c", "62e08a", "4fb8ff", "a77bff"]):
+        esfera((0, 0.25 + i * 0.16, zc + 0.85 - i * 0.18), (0.26, 0.2, 0.24), c, "Neon")
+    for lado in (-1, 1):
+        cone((0.45 * lado, 0.1, zc + 0.8), 0.14, 0.0, 0.35, "fcfaff", rot=(0, 0.4 * lado, 0), sub=1)
+    # gotinhas de purpurina
+    for i in range(6):
+        esfera((random.uniform(-1.3, 1.3), random.uniform(-0.6, 0.6), random.uniform(0.2, 0.7)), (0.06, 0.06, 0.08), random.choice(["ff78d2", "7ae9ff", "fff3a0"]), "Neon", sub=0, seg=8)
+
+
+def pinguivulcao():
+    zc, topo = bicho("41373c", "ffeede", "ff7828", rz=1.0, cor_pe="ff9a2a", humor="bravo")
+    cone((0, -0.95, zc), 0.2, 0.0, 0.35, "ffa23a", rot=(math.radians(90), 0, 0), sub=1)
+    for lado in (-1, 1):
+        esfera((1.02 * lado, 0.05, zc - 0.05), (0.15, 0.35, 0.6), "41373c", rot=(0, 0.3 * lado, 0))
+    # vulcão na cabeça
+    cone((0, 0.05, topo + 0.25), 0.75, 0.35, 0.75, "5b4a52", sub=1, verts=14)
+    cilindro((0, 0.05, topo + 0.63), 0.33, 0.06, "ff7a1a", "Neon", bevel=0)
+    for i in range(5):
+        a = i / 5 * math.tau + 0.3
+        esfera((0.5 * math.cos(a), 0.05 + 0.5 * math.sin(a), topo + 0.25), (0.08, 0.08, 0.28), "ff5a10", "Neon", sub=1)
+    esfera((0, 0.05, topo + 0.85), (0.25, 0.25, 0.2), "ffb43a", "Neon")
+    # rachaduras de lava no corpo
+    for i in range(5):
+        a = random.uniform(-2.2, 2.2)
+        z = random.uniform(0.6, 1.7)
+        caixa((math.sin(a) * 0.98, math.cos(a) * 0.9, z), (0.03, 0.03, 0.15), "ff6a10", "Neon", rot=(0, random.uniform(-0.6, 0.6), a), bevel=0.01)
+
+
+def reimistureba():
+    zc, topo = bicho("7348d2", "ffe8b4", "ffc33c", rx=1.05, humor="sorrisao")
+    moeda_coroa(topo + 0.08, 0.55, "ffc328", ["ff2d6a", "46d9ff", "62e08a"])
+    # capa vermelha com gola branca
+    esfera((0, 0.55, zc - 0.05), (1.08, 0.35, 0.98), "d6235a")
+    toro((0, 0.05, zc + 0.55), 0.85, 0.12, "ffffff", esc=(1, 0.95, 0.5))
+    for i in range(10):
+        a = i / 10 * math.tau
+        esfera((0.85 * math.cos(a), 0.05 + 0.81 * math.sin(a), zc + 0.55), (0.05, 0.05, 0.05), "1c1230", sub=0, seg=8)
+    # cetro
+    cilindro((1.25, -0.2, zc + 0.15), 0.06, 1.6, "ffc328", rot=(0, 0.25, 0), verts=12, bevel=0.01)
+    esfera((1.45, -0.2, zc + 0.95), (0.2, 0.2, 0.2), "46d9ff", "Neon")
+    toro((1.45, -0.2, zc + 0.95), 0.24, 0.04, "ffc328", rot=(math.pi / 2, 0, 0))
+
+
+def bugigangacosmica():
+    zc, topo = bicho("323c82", "8ce1ff", "6ef0ff", humor="lingua")
+    # antena
+    cilindro((0, 0, topo + 0.25), 0.04, 0.55, "c0c8e0", verts=10, bevel=0)
+    esfera((0, 0, topo + 0.6), (0.14, 0.14, 0.14), "ff5d8f", "Neon")
+    # parafusos e engrenagem
+    for lado in (-1, 1):
+        cilindro((1.0 * lado, 0.1, zc + 0.35), 0.13, 0.12, "c0c8e0", rot=(0, math.pi / 2, 0), verts=6, bevel=0.02)
+    toro((0, 0.85, zc + 0.2), 0.35, 0.08, "c0c8e0", rot=(math.pi / 2, 0, 0))
+    for i in range(8):
+        a = i / 8 * math.tau
+        caixa((0.43 * math.cos(a), 0.85, zc + 0.2 + 0.43 * math.sin(a)), (0.07, 0.06, 0.07), "c0c8e0", bevel=0.02)
+    # planetinhas em órbita
+    toro((0, 0, zc + 0.1), 1.55, 0.025, "a0e6ff", "Neon", rot=(0.35, 0.2, 0))
+    for (a, s, c) in [(0.4, 0.22, "ffb03b"), (2.4, 0.17, "ff5d8f"), (4.2, 0.26, "62e08a")]:
+        esfera((1.55 * math.cos(a), 1.55 * math.sin(a) * 0.95, zc + 0.1 + 0.5 * math.sin(a) * 0.35), (s, s, s), c, "SmoothPlastic")
+    esfera((-1.35, -0.4, zc + 0.9), (0.24, 0.24, 0.24), "ffd36b")
+    toro((-1.35, -0.4, zc + 0.9), 0.38, 0.04, "fff3a0", "Neon", rot=(0.5, 0.3, 0))
+    for i in range(10):
+        a, b = random.uniform(-2.4, 2.4), random.uniform(0.3, 1.6)
+        esfera((0.99 * math.sin(a), 0.92 * math.cos(a) * 0.95 + 0.04, b), (0.035, 0.035, 0.035), "ffffff", "Neon", sub=0, seg=8)
+
+
+def misturebasuprema():
+    zc, topo = bicho("faf6ff", "ffdef5", "ff6ec8", rx=1.05, humor="uau")
+    for lado in (-1, 1):
+        asa_penas(lado, (0.55 * lado, 0.4, zc + 0.3), ["ffffff", "ffd6f5", "c9b8ff", "a0e6ff"], tam=1.5, n=6, abre=1.1)
+    toro((0, 0.15, topo + 0.55), 0.55, 0.06, "fff3a0", "Neon", esc=(1, 1, 1))
+    moeda_coroa(topo + 0.05, 0.38, "ffc328", ["ff2d6a"], pontas=3, alt=0.22)
+    # joias em volta (arco-íris)
+    for i, c in enumerate(["ff5d8f", "ffb03b", "ffe75c", "62e08a", "4fb8ff", "a77bff"]):
+        a = i / 6 * math.tau
+        p = (1.5 * math.cos(a), 1.5 * math.sin(a) * 0.9, zc + 0.3 + 0.35 * math.sin(a * 2))
+        esfera(p, (0.14, 0.14, 0.22), c, "Neon", sub=0, seg=6)
+    for i in range(5):
+        estrela4((random.uniform(-1.4, 1.4), random.uniform(-0.6, 0.2), random.uniform(2.0, 2.8)), 0.18, "fff3a0")
+
+
+def microleao():
+    zc, topo = bicho("ffcd5f", "fff5de", "ffa028", humor="sorrisao")
+    # juba
+    for i in range(14):
+        a = i / 14 * math.tau
+        esfera((1.0 * math.cos(a), 0.2 + 0.25 * abs(math.sin(a)) * 0, zc + 0.1 + 0.95 * math.sin(a)), (0.34, 0.3, 0.34), "ff8a2a" if i % 2 else "ff6a1a")
+    for lado in (-1, 1):
+        esfera((0.55 * lado, 0.0, topo - 0.05), (0.2, 0.12, 0.2), "ffcd5f")
+    # micro-ondas na barriga: janela brilhando e botões
+    caixa((0, -0.82, zc - 0.25), (0.42, 0.06, 0.3), "2b2d42", bevel=0.05)
+    caixa((0, -0.86, zc - 0.25), (0.34, 0.03, 0.22), "fff0a0", "Neon", bevel=0.03)
+    for k in range(3):
+        cilindro((0.52, -0.82, zc - 0.05 - k * 0.15), 0.05, 0.05, "ff5d5d", rot=(math.pi / 2, 0, 0), verts=10, bevel=0)
+    # cauda com tufo
+    cilindro((0.2, 1.0, zc - 0.3), 0.06, 0.7, "ffcd5f", rot=(-1.0, 0.3, 0), verts=10, bevel=0)
+    esfera((0.35, 1.3, zc + 0.05), (0.18, 0.18, 0.2), "ff6a1a")
+    # raios de sol atrás
+    for i in range(12):
+        a = i / 12 * math.tau
+        cone((1.5 * math.cos(a), 0.6, zc + 0.1 + 1.5 * math.sin(a)), 0.12, 0.0, 0.4, "ffd23a", "Neon", rot=(0, -a + math.pi / 2, 0), sub=0, verts=6)
+
+
+def baleiastelo():
+    zc = 0.85
+    esfera((0, 0.2, zc), (1.05, 1.35, 0.85), "5591eb", papel="Corpo", seg=28)
+    esfera((0, -0.35, zc - 0.3), (0.75, 0.8, 0.45), "e6f5ff", papel="Barriga")
+    rosto(1.05, 1.15, 0.85, zc, "5ac8ff", "feliz")
+    # cauda
+    for lado in (-1, 1):
+        esfera((0.45 * lado, 1.75, zc + 0.35), (0.5, 0.15, 0.22), "5591eb", rot=(0, 0.5 * lado, 0))
+    for lado in (-1, 1):
+        esfera((1.05 * lado, 0.0, zc - 0.35), (0.35, 0.2, 0.12), "5591eb", rot=(0, 0.4 * lado, 0))
+    # castelo de areia nas costas
+    areia = "f2d38a"
+    caixa((0, 0.45, zc + 0.95), (0.55, 0.5, 0.3), areia, bevel=0.08)
+    for (dx, dy) in [(-0.45, 0.05), (0.45, 0.05), (-0.45, 0.85), (0.45, 0.85)]:
+        cilindro((dx, dy, zc + 1.25), 0.17, 0.7, areia, verts=12)
+        cone((dx, dy, zc + 1.7), 0.21, 0.0, 0.3, "e8a14f", sub=0, verts=12)
+    cilindro((0, 0.45, zc + 1.45), 0.25, 0.7, areia, verts=14)
+    cone((0, 0.45, zc + 1.95), 0.3, 0.0, 0.4, "e8a14f", sub=0, verts=14)
+    cilindro((0, 0.45, zc + 2.3), 0.02, 0.35, "ffffff", verts=6, bevel=0)
+    caixa((0.12, 0.45, zc + 2.4), (0.12, 0.01, 0.07), "ff3b6b", bevel=0.005)
+    caixa((0, 0.0, zc + 1.0), (0.12, 0.03, 0.18), "8a5a2b", bevel=0.03)
+    # esguicho
+    for i, (dz, s) in enumerate([(0.25, 0.1), (0.5, 0.14), (0.75, 0.18)]):
+        esfera((-0.55 + i * 0.05, -0.2, zc + 0.85 + dz), (s, s, s), "7ae9ff", "Neon")
+
+
+def girafatrem():
+    # corpo de trem (vagão) com rodas, pescoço de girafa
+    caixa((0, 0.2, 0.75), (0.95, 1.2, 0.6), "ffcd5a", bevel=0.25)
+    for (dx, dy) in [(-0.95, -0.5), (0.95, -0.5), (-0.95, 0.9), (0.95, 0.9)]:
+        cilindro((dx, dy, 0.38), 0.36, 0.16, "e8333f", rot=(0, math.pi / 2, 0), verts=24)
+        cilindro((dx * 1.05, dy, 0.38), 0.12, 0.1, "ffd23a", rot=(0, math.pi / 2, 0), verts=12, bevel=0.01)
+    caixa((0, 0.2, 1.37), (0.98, 1.22, 0.06), "e8333f", bevel=0.03)
+    # chaminé com fumaça
+    cilindro((0, 1.1, 1.75), 0.18, 0.7, "2b2d42", verts=14)
+    for i, (dz, s) in enumerate([(2.25, 0.2), (2.6, 0.26), (2.95, 0.32)]):
+        esfera((0.1 * i, 1.15 + 0.1 * i, dz), (s, s, s), "eef2f8")
+    # manchas de girafa
+    for i in range(7):
+        a = random.uniform(-1, 1)
+        esfera((0.96 * (1 if i % 2 else -1), random.uniform(-0.5, 1.0), random.uniform(0.5, 1.1)), (0.04, 0.2, 0.15), "c97b2c", sub=0, seg=10)
+    # pescoço e cabeça
+    cilindro((0, -0.55, 1.75), 0.32, 1.3, "ffcd5a", rot=(0.25, 0, 0), verts=20, bevel=0.1)
+    for i in range(4):
+        esfera((0.3 * (1 if i % 2 else -1), -0.5 - i * 0.05, 1.3 + i * 0.3), (0.04, 0.12, 0.1), "c97b2c", sub=0, seg=10)
+    zc = 2.75
+    esfera((0, -0.75, zc), (0.75, 0.7, 0.62), "ffcd5a", papel="Corpo", seg=28)
+    esfera((0, -1.25, zc - 0.25), (0.42, 0.3, 0.3), "fff5de", papel="Barriga")
+    import types
+    # rosto deslocado para a cabeça
+    _rosto_em((0, -0.75, 0), 0.75, 0.7, 0.62, zc, "ffaa32", "lingua")
+    for lado in (-1, 1):
+        cilindro((0.25 * lado, -0.7, zc + 0.75), 0.05, 0.35, "c97b2c", verts=8, bevel=0)
+        esfera((0.25 * lado, -0.7, zc + 0.95), (0.1, 0.1, 0.1), "8a4b25")
+        esfera((0.72 * lado, -0.65, zc + 0.3), (0.22, 0.08, 0.12), "ffcd5a", rot=(0, 0.4 * lado, 0))
+
+
+def _rosto_em(desl, rx, ry, rz, zc, iris, humor="feliz"):
+    """Rosto numa cabeça que não está na origem."""
+    ini = len(PECAS)
+    rosto(rx, ry, rz, zc, iris, humor)
+    for ob, *_ in PECAS[ini:]:
+        ob.location.x += desl[0]
+        ob.location.y += desl[1]
+
+
+def castelobo():
+    zc, topo = bicho("96a0be", "ebf0fa", "78beff", humor="bravo")
+    # orelhas de lobo
+    for lado in (-1, 1):
+        cone((0.5 * lado, 0.05, topo - 0.05), 0.25, 0.0, 0.55, "96a0be", rot=(0, 0.35 * lado, 0), sub=1, verts=4)
+        cone((0.5 * lado, -0.02, topo - 0.05), 0.13, 0.0, 0.35, "ffb6c8", rot=(0, 0.35 * lado, 0), sub=1, verts=4)
+    # focinho
+    esfera((0, -0.95, 0.7), (0.32, 0.25, 0.2), "ebf0fa")
+    esfera((0, -1.18, 0.78), (0.1, 0.07, 0.07), ESCURO, sub=0, seg=10)
+    # ameias de castelo em volta da cabeça
+    for i in range(8):
+        a = i / 8 * math.tau
+        caixa((0.75 * math.cos(a), 0.05 + 0.72 * math.sin(a), topo - 0.18), (0.14, 0.14, 0.14), "c8cee0", bevel=0.03)
+    # escudo e espada
+    esfera((-1.15, -0.25, zc - 0.05), (0.08, 0.45, 0.55), "3a5bd9", rot=(0, 0, 0.35))
+    esfera((-1.2, -0.3, zc - 0.05), (0.04, 0.2, 0.25), "ffd23a", rot=(0, 0, 0.35))
+    caixa((1.2, -0.25, zc + 0.35), (0.06, 0.03, 0.6), "dfe6f5", rot=(0, 0.25, 0), bevel=0.02)
+    caixa((1.12, -0.25, zc - 0.25), (0.22, 0.05, 0.05), "ffd23a", rot=(0, 0.25, 0), bevel=0.02)
+    # cauda
+    esfera((0, 0.95, zc - 0.4), (0.25, 0.45, 0.25), "96a0be", rot=(-0.6, 0, 0))
+
+
+def trovanguru():
+    zc, topo = bicho("5069dc", "dcebff", "ffe646", rz=1.0, humor="sorrisao")
+    for lado in (-1, 1):
+        esfera((0.38 * lado, 0.05, topo + 0.35), (0.16, 0.08, 0.5), "5069dc", rot=(0, 0.25 * lado, 0))
+        esfera((0.38 * lado, -0.02, topo + 0.35), (0.09, 0.04, 0.35), "ffd6e0", rot=(0, 0.25 * lado, 0))
+        esfera((0.55 * lado, -0.1, 0.12), (0.25, 0.55, 0.15), "5069dc")
+    # bolsinha
+    esfera((0, -0.82, zc - 0.45), (0.45, 0.12, 0.3), "c8dcff")
+    # rabo grosso
+    cone((0, 1.0, 0.5), 0.35, 0.1, 1.2, "5069dc", rot=(-1.25, 0, 0), sub=1)
+    # raios
+    for (pos, r) in [((-1.3, -0.1, 1.9), (0, 0, 0.3)), ((1.35, -0.1, 1.6), (0, 0, -0.3)), ((0, -0.2, topo + 1.0), (0, 0, 0.1))]:
+        raio_zigue(pos, 0.9, "ffe646", rot=r)
+    # nuvenzinha de tempestade
+    for dx in (-0.25, 0.05, 0.3):
+        esfera((1.35 + dx, 0.2, 2.45), (0.25, 0.22, 0.2), "8c96b4")
+
+
+def aquariorca():
+    zc = 0.85
+    esfera((0, 0.15, zc), (1.0, 1.25, 0.85), "2d3246", papel="Corpo", seg=28)
+    esfera((0, -0.45, zc - 0.3), (0.7, 0.6, 0.45), "f5f8ff", papel="Barriga")
+    for lado in (-1, 1):
+        esfera((0.45 * lado, -0.75, zc + 0.35), (0.2, 0.08, 0.13), "f5f8ff", rot=(0, 0, 0.3 * lado))
+        esfera((1.0 * lado, 0.0, zc - 0.35), (0.4, 0.22, 0.12), "2d3246", rot=(0, 0.4 * lado, 0))
+        esfera((0.45 * lado, 1.6, zc + 0.35), (0.5, 0.15, 0.2), "2d3246", rot=(0, 0.5 * lado, 0))
+    rosto(1.0, 1.05, 0.85, zc, "5adcff", "pisca")
+    # aquário de vidro nas costas com água, peixinhos e plantinha
+    esfera((0, 0.35, zc + 0.95), (0.7, 0.7, 0.55), "bff0ff", "Glass", papel="Vidro")
+    esfera((0, 0.35, zc + 0.8), (0.6, 0.6, 0.3), "3cb4ff", "Glass")
+    for (dx, dy, dz, c) in [(-0.25, 0.2, 0.95, "ff8a2a"), (0.25, 0.5, 1.1, "ffe646"), (0.0, 0.6, 0.8, "ff5d8f")]:
+        esfera((dx, dy, zc + dz), (0.12, 0.07, 0.08), c, "Neon", sub=0, seg=10)
+        cone((dx + 0.15, dy, zc + dz), 0.07, 0.0, 0.12, c, "Neon", rot=(0, math.pi / 2, 0), sub=0, verts=6)
+    for i in range(3):
+        cone((0.3 - i * 0.25, 0.6, zc + 0.6), 0.05, 0.0, 0.35, "3ccc6a", sub=0, verts=6)
+    # barbatana dorsal saindo do aquário
+    bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=0.45, radius2=0.0, depth=1.0, location=(0, 0.95, zc + 1.15), rotation=(-0.4, 0, 0))
+    ob = bpy.context.object
+    ob.scale = (0.25, 1, 1)
+    _reg(ob, "2d3246", "SmoothPlastic", "Peca", 1)
+
+
+RARAS = [
+    ("dragalaxia", dragalaxia), ("fenixicara", fenixicara), ("nuvemcornio", nuvemcornio),
+    ("pinguivulcao", pinguivulcao), ("reimistureba", reimistureba), ("bugigangacosmica", bugigangacosmica),
+    ("misturebasuprema", misturebasuprema), ("microleao", microleao), ("baleiastelo", baleiastelo),
+    ("girafatrem", girafatrem), ("castelobo", castelobo), ("trovanguru", trovanguru), ("aquariorca", aquariorca),
+]
+
+# ---------------- montar ----------------
+raiz = bpy.data.objects.new("MisturebasRaras", None)
+bpy.context.collection.objects.link(raiz)
+MATS = {}
+
+
+def material(cor, matl):
+    k = (cor, matl)
+    if k in MATS:
+        return MATS[k]
+    m = bpy.data.materials.new(f"{cor}_{matl}")
+    m.use_nodes = True
+    p = m.node_tree.nodes["Principled BSDF"]
+    p.inputs["Base Color"].default_value = hexc(cor)
+    p.inputs["Roughness"].default_value = 0.3
+    p.inputs["Coat Weight"].default_value = 0.6
+    if matl == "Neon":
+        p.inputs["Emission Color"].default_value = hexc(cor)
+        p.inputs["Emission Strength"].default_value = 4
+    if matl == "Glass":
+        p.inputs["Transmission Weight"].default_value = 0.9
+        p.inputs["Roughness"].default_value = 0.02
+    MATS[k] = m
+    return m
+
+
+lista = [r for r in RARAS if not SO or r[0] == SO]
+for i, (rid, fn) in enumerate(lista):
+    PECAS.clear()
+    fn()
+    # junta por (papel principal, cor, material)
+    grupos = {}
+    for ob, cor, matl, papel in PECAS:
+        bpy.context.view_layer.objects.active = ob
+        for m in list(ob.modifiers):
+            with bpy.context.temp_override(object=ob, active_object=ob):
+                bpy.ops.object.modifier_apply(modifier=m.name)
+        ob.data.materials.clear()
+        ob.data.materials.append(material(cor, matl))
+        chave = (cor, matl)
+        grupos.setdefault(chave, []).append((ob, papel))
+    pai = bpy.data.objects.new(rid, None)
+    bpy.context.collection.objects.link(pai)
+    pai.parent = raiz
+    for (cor, matl), obs in grupos.items():
+        papeis = [p for _, p in obs]
+        papel = "Corpo" if "Corpo" in papeis else ("Olho" if "Olho" in papeis else papeis[0])
+        bpy.ops.object.select_all(action="DESELECT")
+        for ob, _ in obs:
+            ob.select_set(True)
+        bpy.context.view_layer.objects.active = obs[0][0]
+        if len(obs) > 1:
+            bpy.ops.object.join()
+        ob = bpy.context.view_layer.objects.active
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        tris = sum(len(p.vertices) - 2 for p in ob.data.polygons)
+        if tris > 18000:
+            d = ob.modifiers.new("dec", "DECIMATE")
+            d.ratio = 17000 / tris
+            with bpy.context.temp_override(

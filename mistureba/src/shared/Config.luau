@@ -1251,6 +1251,19 @@ Config.Climas = {
 	} :: { Clima },
 }
 
+------------------------------------------------------------------------
+-- Esteira: Misturebas desfilam no meio do mapa. Quem chegar primeiro compra
+-- com moedas e ela vai andando para a base. O preço aparece em cima de cada uma.
+------------------------------------------------------------------------
+Config.Esteira = {
+	intervalo = 4, -- segundos entre uma Mistureba e outra
+	velocidade = 4, -- studs por segundo
+	segundosPreco = 1500, -- preço = renda dela x este tanto de segundos
+	precoMinimo = 50,
+	pesos = { comum = 55, raro = 28, epico = 12, lendario = 4, mitico = 0.9, secreto = 0.02 },
+	anunciarAPartirDe = "lendario",
+}
+
 -- Hora da Mistura: evento grátis com hora marcada, igual para todos os servidores.
 -- diaSemana: 1 = domingo ... 7 = sábado. hora em UTC (Brasília = UTC - 3).
 -- Quarta 19h e sábado 15h no horário de Brasília.
