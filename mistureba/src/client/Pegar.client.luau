@@ -311,6 +311,9 @@ chocou.OnClientEvent:Connect(function(id: any)
 	local def = type(id) == "string" and Config.PorId[id]
 	if def then
 		local info = Config.Raridades[def.raridade]
-		efeitos3D(table.find(Config.OrdemRaridades, def.raridade) or 1, info.cor)
+		local nivel = table.find(Config.OrdemRaridades, def.raridade) or 1
+		-- Lendária+ abre a revelação em tela cheia (Visual.client): as ondas vêm quando ela some
+		local espera = if nivel >= 4 then 2.8 + (nivel - 4) * 0.5 else 0
+		task.delay(espera, efeitos3D, nivel, info.cor)
 	end
 end)
