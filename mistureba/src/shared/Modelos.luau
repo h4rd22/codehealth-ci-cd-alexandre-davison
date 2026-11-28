@@ -286,6 +286,107 @@ local function auraRara(corpo: BasePart, aro: BasePart, nivel: number, cor: Colo
 	end
 end
 
+-- Modelos 3D das raras (Blender -> Importar 3D no Studio -> ReplicatedStorage.ArteRaras).
+-- Cada malha se chama "<papel>__RRGGBB__<Material>": é assim que sabemos a cor e o material.
+local MATERIAIS_MALHA: { [string]: Enum.Material } = {
+	SmoothPlastic = Enum.Material.SmoothPlastic,
+	Neon = Enum.Material.Neon,
+	Glass = Enum.Material.Glass,
+	Metal = Enum.Material.Metal,
+}
+local NAO_APAGAR = { Aro = true }
+
+local function trocarPorMalha(modelo: Model, corpo: BasePart, id: string, e: number): boolean
+	local pasta = ReplicatedStorage:FindFirstChild("ArteRaras")
+	local fonte = pasta and pasta:FindFirstChild(id, true)
+	if not fonte then
+		return false
+	end
+	local malha = Instance.new("Model")
+	malha.Name = "Malha"
+	local partes: { MeshPart } = {}
+	local copia = fonte:Clone()
+	for _, d in copia:GetDescendants() do
+		if d:IsA("MeshPart") then
+			table.insert(partes, d)
+		end
+	end
+	if copia:IsA("MeshPart") then
+		table.insert(partes, copia)
+	end
+	if #partes == 0 then
+		copia:Destroy()
+		return false
+	end
+	local corpoMalha: MeshPart? = nil
+	local olhos: { MeshPart } = {}
+	for _, p in partes do
+		local hex, nomeMat = string.match(p.Name, "__(%x%x%x%x%x%x)__(%a+)")
+		if hex then
+			p.Color = Color3.fromHex(hex)
+			p.Material = MATERIAIS_MALHA[nomeMat or ""] or Enum.Material.SmoothPlastic
+			if nomeMat == "Glass" then
+				p.Transparency = 0.55
+			end
+		end
+		for _, filho in p:GetChildren() do
+			if filho:IsA("SurfaceAppearance") then
+				filho:Destroy() -- a cor vem do nome, não de textura
+			end
+		end
+		p.TextureID = ""
+		p.Anchored = false
+		p.CanCollide = false
+		p.CanTouch = false
+		p.CanQuery = true
+		p.Massless = true
+		p.CastShadow = string.sub(p.Name, 1, 5) == "Corpo"
+		if string.sub(p.Name, 1, 5) == "Corpo" then
+			corpoMalha = p
+		elseif string.sub(p.Name, 1, 4) == "Olho" then
+			table.insert(olhos, p)
+		end
+		p.Parent = malha
+	end
+	copia:Destroy()
+	-- vira para a frente: os olhos têm que olhar para o -Z do corpo
+	local caixa = malha:GetBoundingBox()
+	malha.WorldPivot = CFrame.new(caixa.Position)
+	if #olhos > 0 then
+		local meio = Vector3.zero
+		for _, o in olhos do
+			meio += o.Position
+		end
+		local dir = (meio / #olhos) - caixa.Position
+		-- CFrame.Angles(0, a, 0) gira o ângulo de "dir" (medido a partir do +Z) em +a; queremos -Z (pi)
+		local giro = math.pi - math.atan2(dir.X, dir.Z)
+		malha:PivotTo(CFrame.new(caixa.Position) * CFrame.Angles(0, giro, 0))
+	end
+	-- escala: o corpo da malha fica da altura do corpo antigo (com limite para não ficar gigante)
+	local _, tamanho = malha:GetBoundingBox()
+	local fator = if corpoMalha then corpo.Size.Y / corpoMalha.Size.Y else corpo.Size.Y * 1.3 / tamanho.Y
+	fator = math.min(fator, corpo.Size.Y * 2.3 / tamanho.Y)
+	malha:ScaleTo(fator)
+	-- apoia no chão (mesma altura dos pés antigos) e centraliza no corpo
+	local caixa2, tamanho2 = malha:GetBoundingBox()
+	local chao = (corpo.CFrame * CFrame.new(0, -1.72 * e, 0)).Position.Y
+	local alvo = Vector3.new(corpo.Position.X, chao + tamanho2.Y / 2, corpo.Position.Z)
+	malha:PivotTo(malha:GetPivot() + (alvo - caixa2.Position))
+	-- apaga as peças antigas (o corpo fica, invisível, porque carrega efeitos e é o PrimaryPart)
+	for _, d in modelo:GetChildren() do
+		if d:IsA("BasePart") and d ~= corpo and not NAO_APAGAR[d.Name] then
+			d:Destroy()
+		end
+	end
+	corpo.Transparency = 1
+	malha.Parent = modelo
+	for _, p in partes do
+		soldar(corpo, p)
+	end
+	modelo:SetAttribute("Malha", true)
+	return true
+end
+
 -- peças que não contam para achar o topo da cabeça (coroa e auréola ficam em cima do resto)
 local FORA_DO_TOPO = { Rabo = true, Capa = true, Cubo = true, Nuvem = true, Jato = true, Pata = true }
 
@@ -576,6 +677,9 @@ function Criaturas.modelo(id: string): Model
 		coluna.Parent = aro
 	end
 
+	-- raras com modelo 3D do Blender: troca as peças pela malha (antes da mutação, que pinta tudo)
+	local usouMalha = trocarPorMalha(modelo, corpo, def.base or def.id, e)
+
 	-- mutação: muda a cor/material de todas as peças do corpo (antes dos olhos)
 	if mut and mut.tamanho then
 		-- brilho leve para destacar o tamanho diferente
@@ -785,6 +889,9 @@ function Criaturas.modelo(id: string): Model
 		{ texto = "+" .. Util.numero(def.renda) .. "/s", cor = Color3.fromRGB(120, 255, 120), tamanho = 22 },
 		{ texto = Util.textoUmEm(id), cor = Util.corUmEm(id), tamanho = 20 },
 	}, alturaPlaca)
+	if usouMalha then
+		corpo.Transparency = 1 -- a mutação Diamante deixa tudo meio transparente; o corpo antigo fica escondido
+	end
 
 	return modelo
 end

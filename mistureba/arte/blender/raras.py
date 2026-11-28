@@ -285,17 +285,17 @@ def fenixicara():
 def nuvemcornio():
     zc = 0.95
     esfera((0, 0, zc), (1.0, 0.92, 0.85), "fcfaff", papel="Corpo", seg=28)
-    for (dx, dy, dz, s) in [(-0.8, 0.2, 0.55, 0.5), (0.8, 0.2, 0.55, 0.5), (-0.55, 0.45, 1.35, 0.5), (0.55, 0.45, 1.35, 0.5), (0, 0.55, 1.6, 0.55), (-0.95, 0.4, 1.0, 0.42), (0.95, 0.4, 1.0, 0.42), (0, 0.8, 0.6, 0.6)]:
+    for (dx, dy, dz, s) in [(-0.8, 0.2, 0.55, 0.5), (0.8, 0.2, 0.55, 0.5), (-0.6, 0.5, 1.3, 0.45), (0.6, 0.5, 1.3, 0.45), (0, 0.75, 1.45, 0.5), (-0.95, 0.4, 1.0, 0.42), (0.95, 0.4, 1.0, 0.42), (0, 0.8, 0.6, 0.6)]:
         esfera((dx, dy, dz), (s, s, s), "fcfaff")
     esfera((0, -0.48, zc - 0.25), (0.55, 0.42, 0.45), "ffe1f0", papel="Barriga")
     rosto(1.0, 0.92, 0.85, zc, "ff78d2", "pisca")
     # chifre espiral dourado brilhando
-    cone((0, -0.25, zc + 1.05), 0.17, 0.0, 0.95, "fff0a0", "Neon", rot=(-0.35, 0, 0), sub=1, verts=12)
+    cone((0, -0.55, zc + 1.25), 0.2, 0.0, 1.0, "fff0a0", "Neon", rot=(-0.45, 0, 0), sub=1, verts=12)
     for i in range(4):
-        toro((0, -0.25 - i * 0.07, zc + 0.75 + i * 0.2), 0.15 - i * 0.03, 0.025, "ffc83c", rot=(-0.35, 0, 0))
+        toro((0, -0.45 - i * 0.09, zc + 0.92 + i * 0.2), 0.17 - i * 0.035, 0.03, "ffc83c", rot=(-0.45, 0, 0))
     # crina arco-íris
     for i, c in enumerate(["ff5d8f", "ffb03b", "ffe75c", "62e08a", "4fb8ff", "a77bff"]):
-        esfera((0, 0.25 + i * 0.16, zc + 0.85 - i * 0.18), (0.26, 0.2, 0.24), c, "Neon")
+        esfera((0, 0.0 + i * 0.2, zc + 1.0 - i * 0.12), (0.24, 0.2, 0.22), c, "Neon")
     for lado in (-1, 1):
         cone((0.45 * lado, 0.1, zc + 0.8), 0.14, 0.0, 0.35, "fcfaff", rot=(0, 0.4 * lado, 0), sub=1)
     # gotinhas de purpurina
@@ -327,10 +327,10 @@ def reimistureba():
     moeda_coroa(topo + 0.08, 0.55, "ffc328", ["ff2d6a", "46d9ff", "62e08a"])
     # capa vermelha com gola branca
     esfera((0, 0.55, zc - 0.05), (1.08, 0.35, 0.98), "d6235a")
-    toro((0, 0.05, zc + 0.55), 0.85, 0.12, "ffffff", esc=(1, 0.95, 0.5))
+    toro((0, 0.12, zc - 0.62), 0.78, 0.12, "ffffff", esc=(1, 0.95, 0.5))
     for i in range(10):
         a = i / 10 * math.tau
-        esfera((0.85 * math.cos(a), 0.05 + 0.81 * math.sin(a), zc + 0.55), (0.05, 0.05, 0.05), "1c1230", sub=0, seg=8)
+        esfera((0.78 * math.cos(a), 0.12 + 0.74 * math.sin(a), zc - 0.62), (0.05, 0.05, 0.05), "1c1230", sub=0, seg=8)
     # cetro
     cilindro((1.25, -0.2, zc + 0.15), 0.06, 1.6, "ffc328", rot=(0, 0.25, 0), verts=12, bevel=0.01)
     esfera((1.45, -0.2, zc + 0.95), (0.2, 0.2, 0.2), "46d9ff", "Neon")
@@ -384,10 +384,10 @@ def microleao():
     for lado in (-1, 1):
         esfera((0.55 * lado, 0.0, topo - 0.05), (0.2, 0.12, 0.2), "ffcd5f")
     # micro-ondas na barriga: janela brilhando e botões
-    caixa((0, -0.82, zc - 0.25), (0.42, 0.06, 0.3), "2b2d42", bevel=0.05)
-    caixa((0, -0.86, zc - 0.25), (0.34, 0.03, 0.22), "fff0a0", "Neon", bevel=0.03)
+    caixa((0, -0.72, zc - 0.58), (0.36, 0.06, 0.22), "2b2d42", bevel=0.05)
+    caixa((0, -0.76, zc - 0.58), (0.28, 0.03, 0.15), "fff0a0", "Neon", bevel=0.03)
     for k in range(3):
-        cilindro((0.52, -0.82, zc - 0.05 - k * 0.15), 0.05, 0.05, "ff5d5d", rot=(math.pi / 2, 0, 0), verts=10, bevel=0)
+        cilindro((0.45, -0.72, zc - 0.45 - k * 0.12), 0.05, 0.05, "ff5d5d", rot=(math.pi / 2, 0, 0), verts=10, bevel=0)
     # cauda com tufo
     cilindro((0.2, 1.0, zc - 0.3), 0.06, 0.7, "ffcd5f", rot=(-1.0, 0.3, 0), verts=10, bevel=0)
     esfera((0.35, 1.3, zc + 0.05), (0.18, 0.18, 0.2), "ff6a1a")
@@ -593,4 +593,62 @@ for i, (rid, fn) in enumerate(lista):
         if tris > 18000:
             d = ob.modifiers.new("dec", "DECIMATE")
             d.ratio = 17000 / tris
-            with bpy.context.temp_override(
+            with bpy.context.temp_override(object=ob, active_object=ob):
+                bpy.ops.object.modifier_apply(modifier="dec")
+        ob.name = f"{papel}__{cor}__{matl}"
+        ob.data.name = ob.name
+        ob.parent = pai
+    if MODO == "previa" and not SO:
+        pai.location = ((i % 5) * 4.2 - 8.4, (i // 5) * 4.0, 0)
+
+if MODO == "exportar":
+    bpy.ops.export_scene.gltf(filepath=SAIDA, export_format="GLB", export_apply=True, export_yup=True, use_selection=False)
+    print("EXPORT OK", SAIDA)
+    tot = 0
+    for ob in bpy.data.objects:
+        if ob.type == "MESH":
+            tot += len(ob.data.polygons)
+    print("faces", tot, "malhas", sum(1 for o in bpy.data.objects if o.type == "MESH"))
+else:
+    sc.render.engine = "CYCLES"
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    try:
+        prefs.compute_device_type = "OPTIX"
+        prefs.get_devices()
+        for d in prefs.devices:
+            d.use = True
+        sc.cycles.device = "GPU"
+    except Exception:
+        pass
+    sc.cycles.samples = 48
+    sc.cycles.use_denoising = True
+    sc.view_settings.view_transform = "Standard"
+    w = bpy.data.worlds.new("w")
+    sc.world = w
+    w.use_nodes = True
+    w.node_tree.nodes["Background"].inputs[0].default_value = hexc("2a2350")
+    w.node_tree.nodes["Background"].inputs[1].default_value = 0.6
+    bpy.ops.object.light_add(type="SUN", rotation=(math.radians(50), 0, math.radians(-30)))
+    bpy.context.object.data.energy = 3.5
+    bpy.ops.object.light_add(type="AREA", location=(0, -14, 8))
+    l = bpy.context.object
+    l.data.energy = 3000
+    l.data.size = 12
+    l.rotation_euler = (math.radians(55), 0, 0)
+    bpy.ops.mesh.primitive_plane_add(size=80)
+    bpy.context.object.data.materials.append(material("3a3270", "SmoothPlastic"))
+    if SO:
+        bpy.ops.object.camera_add(location=(2.2, -6.5, 2.6))
+        cam = bpy.context.object
+        cam.rotation_euler = (Vector((0, 0, 1.3)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+        sc.render.resolution_x = sc.render.resolution_y = 900
+    else:
+        bpy.ops.object.camera_add(location=(0, -17, 9))
+        cam = bpy.context.object
+        cam.rotation_euler = (Vector((0, 4.5, 1.2)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+        cam.data.lens = 30
+        sc.render.resolution_x, sc.render.resolution_y = 1920, 1200
+    sc.camera = cam
+    sc.render.filepath = SAIDA
+    bpy.ops.render.render(write_still=True)
+    print("RENDER OK", SAIDA)
