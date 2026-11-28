@@ -313,7 +313,16 @@ chocou.OnClientEvent:Connect(function(id: any)
 		local info = Config.Raridades[def.raridade]
 		local nivel = table.find(Config.OrdemRaridades, def.raridade) or 1
 		-- Lendária+ abre a revelação em tela cheia (Visual.client): as ondas vêm quando ela some
-		local espera = if nivel >= 4 then 2.8 + (nivel - 4) * 0.5 else 0
-		task.delay(espera, efeitos3D, nivel, info.cor)
+		task.spawn(function()
+			local telas = jogador:WaitForChild("PlayerGui")
+			if nivel >= 4 then
+				task.wait(0.3)
+				local limite = os.clock() + 12
+				while telas:FindFirstChild("Revelacao") and os.clock() < limite do
+					task.wait(0.1)
+				end
+			end
+			efeitos3D(nivel, info.cor)
+		end)
 	end
 end)
