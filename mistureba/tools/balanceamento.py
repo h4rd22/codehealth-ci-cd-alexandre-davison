@@ -148,6 +148,7 @@ VIP_MULT = config("VipMultiplicador")
 UPGRADES = {u["id"]: u for u in config("Upgrades")}
 CLIMAS = config("Climas")
 ESTEIRA = config("Esteira")
+CAIXA = config("CaixaSurpresa")
 CLIMA_POR_ID = {c["id"]: c for c in CLIMAS["lista"]}
 
 
@@ -215,7 +216,7 @@ class Jogador:
     def __init__(self, rng: random.Random, vip: bool):
         self.rng = rng
         self.vip = vip
-        self.moedas = 0.0
+        self.moedas = 300.0
         self.base: list[tuple[str, float, str]] = [("comum", 1.0, "chaleiruga")]
         self.melhorias = 0
         self.renasc = 0
@@ -356,12 +357,13 @@ def simular(seed: int, vip: bool, horas: float, marcos: list[int]):
         # chuva: um ovo pego e levado para a base a cada 30 s
         if t >= proxima_chuva:
             clima = CLIMA_POR_ID.get(j.clima) if j.clima else None
-            proxima_chuva = t + 30 / (clima["chuvaMais"] if clima else 1)
+            proxima_chuva = t + CHUVA["intervalo"] * 1.5 / (clima["chuvaMais"] if clima else 1)
             pesos = dict(CHUVA["pesos"])
             if clima:
                 pesos = {r: p * (clima["raros"] if r != "comum" else 1) for r, p in pesos.items()}
             j.ganhar(sortear_peso(rng, pesos), t)
-        if t % PRESENTE["intervalo"] == 0:
+        primeiros = PRESENTE.get("primeiros") or []
+        if t in primeiros or (t > (primeiros[-1] if primeiros else 0) and t % PRESENTE["intervalo"] == 0):
             presentes += 1
             ovo = PRESENTE["ovoEspecial"] if presentes % PRESENTE["especialACada"] == 0 else PRESENTE["ovo"]
             j.ganhar(sortear_peso(rng, OVOS[ovo]["pesos"]), t)
@@ -378,6 +380,17 @@ def simular(seed: int, vip: bool, horas: float, marcos: list[int]):
                 j.premio(max(premio.get("minimo", 0), j.renda() * premio["segundos"]))
             elif premio.get("ovo"):
                 j.ganhar(sortear_peso(rng, OVOS[premio["ovo"]]["pesos"]), t)
+        # caixa surpresa: o jogador ativo pega todas (pior caso para a economia)
+        if t % int(CAIXA["intervalo"]) == 0:
+            alvo = rng.random() * sum(p["peso"] for p in CAIXA["premios"])
+            for p in CAIXA["premios"]:
+                alvo -= p["peso"]
+                if alvo <= 0:
+                    if p.get("segundos"):
+                        j.premio(max(p.get("minimo", 0), j.renda() * p["segundos"]))
+                    else:
+                        j.ganhar(sortear_peso(rng, OVOS[p["ovo"]]["pesos"]), t)
+                    break
         # missoes: uma a cada 15 min na primeira hora (3 por dia)
         if missoes_feitas < MISSOES["porDia"] and t % 900 == 0:
             missoes_feitas += 1

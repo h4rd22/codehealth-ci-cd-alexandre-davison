@@ -17,6 +17,7 @@ local Criaturas = require(script.Parent.Criaturas)
 local Loja = require(script.Parent.Loja)
 local Troca = require(script.Parent.Troca)
 local Esteira = require(script.Parent.Esteira)
+local Placar = require(script.Parent.Placar)
 
 local rng = Random.new()
 
@@ -1067,7 +1068,7 @@ local function entrar(jogador: Player)
 		cadeadoAte = 0,
 		cadeadoLivreEm = 0,
 		entrouEm = agora(),
-		presenteEm = agora() + Config.PresenteTempo.intervalo,
+		presenteEm = agora() + (Config.PresenteTempo.primeiros[1] or Config.PresenteTempo.intervalo),
 		presentes = 0,
 		roletaEm = agora(), -- o primeiro giro já vem liberado
 		girando = false,
@@ -1932,6 +1933,11 @@ Troca.iniciar({
 	end,
 })
 
+Placar.iniciar(function(jogador: Player): number
+	local perfil = Dados.obter(jogador)
+	return if perfil then rendaPorSegundo(jogador, perfil) else 0
+end)
+
 Esteira.iniciar({
 	sortear = function(raridade: string): string
 		return sortearCriatura(raridade, true, nil, true)
@@ -2118,6 +2124,96 @@ local function montarEstado(jogador: Player, estado: Estado, perfil: Dados.Perfi
 	}
 end
 
+-- Caixa Surpresa: cai no campo, brilha, e quem abrir primeiro ganha um prêmio
+local proximaCaixa = agora() + (if RunService:IsStudio() then 20 else Config.CaixaSurpresa.intervalo)
+local function soltarCaixa()
+	local caixa = Instance.new("Part")
+	caixa.Name = "CaixaSurpresa"
+	caixa.Size = Vector3.new(3, 3, 3)
+	caixa.Anchored = true
+	caixa.CanCollide = false
+	caixa.Color = Color3.fromRGB(255, 90, 200)
+	caixa.Material = Enum.Material.Neon
+	local destino = pontoNoCampo() + Vector3.new(0, 1.6, 0)
+	caixa.CFrame = CFrame.new(destino + Vector3.new(0, 40, 0))
+	caixa.Parent = workspace
+	local fita = Instance.new("Part")
+	fita.Size = Vector3.new(3.2, 3.2, 0.6)
+	fita.Anchored = true
+	fita.CanCollide = false
+	fita.Color = Color3.fromRGB(255, 230, 80)
+	fita.Material = Enum.Material.Neon
+	fita.CFrame = caixa.CFrame
+	fita.Parent = caixa
+	local luz = Instance.new("PointLight")
+	luz.Color = caixa.Color
+	luz.Range = 18
+	luz.Brightness = 3
+	luz.Parent = caixa
+	local brilho = Instance.new("ParticleEmitter")
+	brilho.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	brilho.Rate = 15
+	brilho.Lifetime = NumberRange.new(1, 1.5)
+	brilho.Speed = NumberRange.new(3, 5)
+	brilho.Color = ColorSequence.new(Color3.fromRGB(255, 120, 220), Color3.fromRGB(255, 240, 120))
+	brilho.Parent = caixa
+	TweenService:Create(caixa, TweenInfo.new(2, Enum.EasingStyle.Bounce), { CFrame = CFrame.new(destino) }):Play()
+	TweenService:Create(fita, TweenInfo.new(2, Enum.EasingStyle.Bounce), { CFrame = CFrame.new(destino) }):Play()
+	evAnuncio:FireAllClients("Caiu uma CAIXA SURPRESA no campo! Quem abrir primeiro ganha!", caixa.Color)
+
+	local aberta = false
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Abrir"
+	prompt.ObjectText = "Caixa Surpresa"
+	prompt.HoldDuration = 0.5
+	prompt.MaxActivationDistance = 10
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = caixa
+	prompt.Triggered:Connect(function(jogador)
+		local perfil = Dados.obter(jogador)
+		if aberta or not perfil or not estados[jogador] then
+			return
+		end
+		aberta = true
+		local total = 0
+		for _, p in Config.CaixaSurpresa.premios do
+			total += p.peso
+		end
+		local alvo = rng:NextNumber() * total
+		local premio = Config.CaixaSurpresa.premios[1]
+		for _, p in Config.CaixaSurpresa.premios do
+			alvo -= p.peso
+			if alvo <= 0 then
+				premio = p
+				break
+			end
+		end
+		if premio.segundos then
+			local valor = math.floor(math.max(premio.minimo or 0, rendaPorSegundo(jogador, perfil) * premio.segundos))
+			perfil.moedas += valor
+			aviso(jogador, "CAIXA SURPRESA: +" .. Util.numero(valor) .. " moedas!", Color3.fromRGB(255, 220, 80))
+		elseif premio.ovo then
+			for _, ovo in Config.OvosLoja do
+				if ovo.id == premio.ovo then
+					aviso(jogador, "CAIXA SURPRESA: um " .. ovo.nome .. "!", Color3.fromRGB(255, 150, 230))
+					darCriatura(jogador, sortearCriatura(Util.sortearPeso(ovo.pesos, rng), true, jogador), true)
+				end
+			end
+		end
+		evAnuncio:FireAllClients(
+			jogador.DisplayName .. " abriu a Caixa Surpresa e ganhou " .. premio.nome .. "!",
+			Color3.fromRGB(255, 120, 220),
+			"jogadores"
+		)
+		caixa:Destroy()
+	end)
+	task.delay(Config.CaixaSurpresa.duracao, function()
+		if caixa.Parent then
+			caixa:Destroy()
+		end
+	end)
+end
+
 local acumulado = 0
 local proximaOnda = agora() + 5
 RunService.Heartbeat:Connect(function(dt)
@@ -2184,6 +2280,11 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	acumulado -= 1
 
+	if agora() >= proximaCaixa then
+		proximaCaixa = agora() + Config.CaixaSurpresa.intervalo
+		soltarCaixa()
+	end
+
 	-- Hora da Mistura: começa sozinha no horário marcado, por cima de qualquer clima
 	local inicioHM, fimHM = horaDaMistura(agora())
 	if agora() >= inicioHM and climaAtual ~= "misturona" then
@@ -2218,7 +2319,10 @@ RunService.Heartbeat:Connect(function(dt)
 			end
 			if agora() >= estado.presenteEm then
 				estado.presentes += 1
-				estado.presenteEm = agora() + Config.PresenteTempo.intervalo
+				local proximo = Config.PresenteTempo.primeiros[estado.presentes + 1]
+				estado.presenteEm = if proximo
+					then estado.entrouEm + proximo
+					else agora() + Config.PresenteTempo.intervalo
 				local especial = estado.presentes % Config.PresenteTempo.especialACada == 0
 				local idOvo = if especial then Config.PresenteTempo.ovoEspecial else Config.PresenteTempo.ovo
 				for _, ovo in Config.OvosLoja do

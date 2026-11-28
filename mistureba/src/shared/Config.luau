@@ -1171,7 +1171,7 @@ Config.PorId = setmetatable({}, {
 -- Chuva de ovos no centro do mapa
 ------------------------------------------------------------------------
 Config.Chuva = {
-	intervalo = 20, -- segundos entre uma onda e outra
+	intervalo = 16, -- segundos entre uma onda e outra
 	ovosPorOnda = 8,
 	maxOvosNoChao = 20,
 	tempoNoChao = 60, -- segundos até o ovo sumir se ninguém pegar
@@ -1264,6 +1264,18 @@ Config.Esteira = {
 	anunciarAPartirDe = "lendario",
 }
 
+-- Caixa Surpresa: cai em algum lugar do campo de vez em quando. Quem abrir primeiro ganha.
+Config.CaixaSurpresa = {
+	intervalo = 300,
+	duracao = 45, -- some se ninguém abrir
+	premios = {
+		{ nome = "20 s de moedas", segundos = 20, minimo = 500, peso = 50 },
+		{ nome = "Ovo Doce", ovo = "doce", peso = 25 },
+		{ nome = "Ovo Brilhante", ovo = "brilhante", peso = 15 },
+		{ nome = "1 min de moedas", segundos = 60, minimo = 2000, peso = 10 },
+	},
+}
+
 -- Hora da Mistura: evento grátis com hora marcada, igual para todos os servidores.
 -- diaSemana: 1 = domingo ... 7 = sábado. hora em UTC (Brasília = UTC - 3).
 -- Quarta 19h e sábado 15h no horário de Brasília.
@@ -1313,7 +1325,7 @@ Config.Receitas = {
 Config.Base = {
 	vagasIniciais = 8,
 	vagasMaximo = 16, -- sem contar o gamepass
-	melhorias = { 1000, 10000, 100000, 1000000 }, -- cada uma dá +2 vagas
+	melhorias = { 400, 6000, 150000, 3000000 }, -- cada uma dá +2 vagas (as primeiras são baratas)
 	vagasPorMelhoria = 2,
 	cadeadoSegundos = 60,
 	cadeadoEsperaSegundos = 45, -- depois que abre, quanto tempo até poder trancar de novo
@@ -1449,6 +1461,7 @@ Config.Produtos = {
 -- e a cada 3 presentes vem um Ovo Brilhante.
 Config.PresenteTempo = {
 	intervalo = 300,
+	primeiros = { 45, 120, 240 }, -- os primeiros presentes chegam rápido (segundos depois de entrar)
 	ovo = "basico",
 	especialACada = 3,
 	ovoEspecial = "brilhante",
@@ -1466,7 +1479,7 @@ Config.SacoMoedasMinimo = 500
 -- Renascer: zera moedas e Misturebas, mas a renda fica maior para sempre.
 Config.Renascer = {
 	precoBase = 150000000, -- moedas para o 1º renascimento
-	crescimento = 4, -- cada renascimento custa 4x o anterior
+	crescimento = 6, -- cada renascimento custa 6x o anterior (fica bem difícil)
 	bonusPorRenascimento = 0.5, -- +50% de renda por renascimento
 	-- ao renascer ganha um ovo para recomeçar com uma Mistureba boa (chances na tela)
 	ovoPesos = { epico = 70, lendario = 30 },

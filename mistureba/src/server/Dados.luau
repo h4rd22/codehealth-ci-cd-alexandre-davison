@@ -67,7 +67,7 @@ local servidorId = if RunService:IsStudio() then "studio-" .. tostring(math.rand
 local function perfilNovo(): Perfil
 	return {
 		versao = VERSAO,
-		moedas = 0,
+		moedas = 300, -- dá para comprar o primeiro ovo logo de cara
 		criaturas = { ["1"] = "chaleiruga" }, -- todo mundo começa com uma Mistureba
 		guardadas = {},
 		melhorias = 0,
