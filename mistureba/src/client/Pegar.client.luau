@@ -6,6 +6,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -50,6 +51,82 @@ local function tocar(pai: Instance, tom: number, volume: number)
 	som.Ended:Once(function()
 		som:Destroy()
 	end)
+end
+
+-- Malhas de efeito do VFX Studio (guardadas no Studio em ReplicatedStorage.EfeitosVFX):
+-- Onda (anel no chão), Espiral, Raio (coroa elétrica), Funil e Tornado.
+-- Se a pasta não existir, o jogo segue só com as partículas.
+local function malhaVFX(
+	nome: string,
+	cf: CFrame,
+	tamanho0: number,
+	tamanho1: number,
+	tempo: number,
+	cor: Color3,
+	giro: number,
+	transparencia: number,
+	subir: number?
+)
+	local pasta = ReplicatedStorage:FindFirstChild("EfeitosVFX")
+	local fonte = pasta and pasta:FindFirstChild(nome)
+	if not fonte or not fonte:IsA("BasePart") then
+		return
+	end
+	local p = fonte:Clone() :: BasePart
+	local forma = p.Size.Unit
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.Neon
+	p.Color = cor
+	p.Transparency = transparencia
+	p.Size = forma * tamanho0
+	p.CFrame = cf
+	p.Parent = workspace
+	local info = TweenInfo.new(tempo, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(p, info, { Size = forma * tamanho1 }):Play()
+	TweenService:Create(p, TweenInfo.new(tempo, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		Transparency = 1,
+	}):Play()
+	local inicio = os.clock()
+	local conexao: RBXScriptConnection
+	conexao = RunService.RenderStepped:Connect(function()
+		local t = os.clock() - inicio
+		if t >= tempo or not p.Parent then
+			conexao:Disconnect()
+			p:Destroy()
+			return
+		end
+		local alto = (subir or 0) * (t / tempo)
+		p.CFrame = cf * CFrame.new(0, alto, 0) * CFrame.Angles(0, t * giro, 0)
+	end)
+end
+
+-- Ondas 3D em volta do jogador: quanto mais rara, mais camadas.
+local function efeitos3D(nivel: number, cor: Color3)
+	local personagem = jogador.Character
+	local raiz = personagem and personagem:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not raiz or modoLeve or nivel < 2 then
+		return
+	end
+	local pe = CFrame.new(raiz.Position - Vector3.new(0, 2.8, 0))
+	local branco = Color3.new(1, 1, 1)
+	malhaVFX("Onda", pe, 4, 16 + nivel * 3, 0.8, cor, 2, 0.1)
+	if nivel >= 3 then
+		task.delay(0.15, malhaVFX, "Onda", pe, 3, 10 + nivel * 2, 0.7, branco, -3, 0.3)
+	end
+	if nivel >= 4 then
+		malhaVFX("Espiral", pe * CFrame.new(0, 3, 0), 3, 11 + (nivel - 4) * 3, 1.1, cor, 7, 0.25)
+	end
+	if nivel >= 5 then
+		malhaVFX("Funil", pe * CFrame.new(0, 6, 0), 18, 2, 0.4, branco, 5, 0.5)
+		task.delay(0.3, malhaVFX, "Raio", pe * CFrame.new(0, 1, 0), 5, 15, 0.9, cor, -5, 0.1)
+	end
+	if nivel >= 6 then
+		task.delay(0.2, malhaVFX, "Tornado", pe * CFrame.new(0, 5, 0), 8, 20, 1.8, cor, 9, 0.2, 8)
+	end
 end
 
 -- maior raridade dentro da carga (ovos têm o atributo Raridade, Misturebas o atributo Criatura)
@@ -111,6 +188,9 @@ local function comemorar(raridade: string, ehOvo: boolean, nivel: number)
 			anexo:Destroy()
 		end)
 	end
+
+	-- 1b) ondas, espiral e tornado feitos com as malhas do VFX Studio
+	efeitos3D(nivel, cor)
 
 	-- 2) notas subindo (mais notas quanto mais rara)
 	local gui = Instance.new("ScreenGui")
@@ -224,3 +304,13 @@ if jogador.Character then
 	vigiar(jogador.Character)
 end
 jogador.CharacterAdded:Connect(vigiar)
+
+-- Lendária ou mais rara chocando na base: as mesmas ondas 3D em volta de você
+local chocou = remotes:WaitForChild("Chocou") :: RemoteEvent
+chocou.OnClientEvent:Connect(function(id: any)
+	local def = type(id) == "string" and Config.PorId[id]
+	if def then
+		local info = Config.Raridades[def.raridade]
+		efeitos3D(table.find(Config.OrdemRaridades, def.raridade) or 1, info.cor)
+	end
+end)
