@@ -134,6 +134,35 @@ function Util.bonusDex(achadas: number): (number, { achadas: number, bonus: numb
 	return bonus, proximo
 end
 
+-- Bônus de renda da Coleção Brilhante e o próximo marco.
+function Util.bonusBrilhantes(achadas: number): (number, { achadas: number, bonus: number }?)
+	local bonus = 0
+	local proximo = nil
+	for _, marco in Config.MarcosBrilhantes do
+		if achadas >= marco.achadas then
+			bonus = marco.bonus
+		elseif not proximo then
+			proximo = marco
+		end
+	end
+	return bonus, proximo
+end
+
+-- Mistureba Procurada da hora (igual em todos os servidores).
+-- Devolve o id, o número da hora e quando termina.
+function Util.procurada(tempo: number): (string, number, number)
+	local hora = math.floor(tempo / Config.Procurada.duracao)
+	local lista = {}
+	for _, raridade in Config.Procurada.raridades do
+		for _, c in Util.criaturasDaRaridade(raridade) do
+			table.insert(lista, c.id)
+		end
+	end
+	table.sort(lista)
+	local escolha = lista[Random.new(hora * 7919 + 13):NextInteger(1, #lista)]
+	return escolha, hora, (hora + 1) * Config.Procurada.duracao
+end
+
 function Util.receita(a: string, b: string): string?
 	a, b = Util.idBase(a), Util.idBase(b)
 	for _, receita in Config.Receitas do

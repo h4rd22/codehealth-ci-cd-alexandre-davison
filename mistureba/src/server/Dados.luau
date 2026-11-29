@@ -39,6 +39,9 @@ export type Perfil = {
 	pacoteInicial: boolean, -- já comprou o Pacote Inicial (só uma vez por conta)
 	passesGanhos: { [string]: boolean }, -- passes que ganhou de presente de outro jogador
 	codigos: { [string]: boolean }, -- códigos de presente já usados
+	garantia: { [string]: number }, -- ovos da loja seguidos sem a raridade garantida
+	brilhantes: { [string]: boolean }, -- Coleção Brilhante: Misturebas com mutação já achadas
+	procurada: number, -- última hora em que pegou o prêmio da Procurada
 	trava: { servidor: string, hora: number }?,
 }
 
@@ -90,6 +93,9 @@ local function perfilNovo(): Perfil
 		diaGrupo = 0,
 		passesGanhos = {},
 		codigos = {},
+		garantia = {},
+		brilhantes = {},
+		procurada = 0,
 		trava = nil,
 	}
 end
@@ -228,6 +234,24 @@ local function corrigir(dado: any): Perfil
 				p.codigos[codigo] = true
 			end
 		end
+	end
+	if type(dado.garantia) == "table" then
+		for ovo in Config.Garantia do
+			local n = dado.garantia[ovo]
+			if type(n) == "number" and n >= 0 and n == n then
+				p.garantia[ovo] = math.floor(n)
+			end
+		end
+	end
+	if type(dado.brilhantes) == "table" then
+		for id, sim in dado.brilhantes do
+			if type(id) == "string" and sim == true and Config.PorId[id] and Config.PorId[id].mutacao then
+				p.brilhantes[id] = true
+			end
+		end
+	end
+	if type(dado.procurada) == "number" and dado.procurada == dado.procurada then
+		p.procurada = math.floor(dado.procurada)
 	end
 	p.trava = dado.trava
 	return p

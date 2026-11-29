@@ -140,6 +140,8 @@ CUSTO_FUSAO = config("CustoFusao")
 BASE = config("Base")
 RENASCER = config("Renascer")
 MARCOS = config("MarcosDex")
+MARCOS_BRILHANTES = config("MarcosBrilhantes")
+GARANTIA = config("Garantia")
 MISSOES = config("Missoes")
 PRESENTE = config("PresenteTempo")
 VENDA_SEG = config("VendaSegundos")
@@ -159,6 +161,14 @@ def preco_upgrade(u: dict, nivel: int) -> float:
 def bonus_dex(achadas: int) -> float:
     b = 0.0
     for m in MARCOS:
+        if achadas >= m["achadas"]:
+            b = m["bonus"]
+    return b
+
+
+def bonus_brilhantes(achadas: int) -> float:
+    b = 0.0
+    for m in MARCOS_BRILHANTES:
         if achadas >= m["achadas"]:
             b = m["bonus"]
     return b
@@ -221,6 +231,8 @@ class Jogador:
         self.melhorias = 0
         self.renasc = 0
         self.dex = {"chaleiruga"}
+        self.brilhantes: set[str] = set()  # Colecao Brilhante (nao some ao renascer)
+        self.garantia: dict[str, int] = {}
         self.ganho_extra = 0.0  # moedas que vieram de premios (missao, roleta...)
         self.ganho_total = 0.0
         self.primeira: dict[str, float] = {}
@@ -241,6 +253,7 @@ class Jogador:
             total *= VIP_MULT
         total *= 1 + self.renasc * RENASCER["bonusPorRenascimento"]
         total *= 1 + bonus_dex(len(self.dex))
+        total *= 1 + bonus_brilhantes(len(self.brilhantes))
         total *= 1 + self.upgrades["renda"] * UPGRADES["renda"]["porNivel"]
         return total
 
@@ -249,6 +262,8 @@ class Jogador:
         mut = sortear_mut_id(self.rng, self.mult_sorte(), self.clima)
         r = c["renda"] * (MUT_POR_ID[mut]["multiplicador"] if mut else 1)
         cid = c["id"] + ("*" + mut if mut else "")
+        if mut:
+            self.brilhantes.add(cid)
         self.dex.add(c["id"])
         self.primeira.setdefault(raridade, t)
         if len(self.base) < self.vagas():
@@ -287,6 +302,8 @@ class Jogador:
                 if mut is None:
                     mut = sortear_mut_id(self.rng, self.mult_sorte(), self.clima)
                 r = c["renda"] * (MUT_POR_ID[mut]["multiplicador"] if mut else 1)
+                if mut:
+                    self.brilhantes.add(c["id"] + "*" + mut)
                 self.base.append((prox, r, c["id"] + ("*" + mut if mut else "")))
                 return
 
@@ -324,7 +341,16 @@ class Jogador:
         for ovo in sorted(OVOS.values(), key=lambda o: -o["preco"]):
             if self.moedas >= ovo["preco"] and renda_esperada_ovo(ovo["pesos"]) > fraca * 1.2:
                 self.moedas -= ovo["preco"]
-                self.ganhar(sortear_peso(self.rng, ovo["pesos"]), t)
+                raridade = sortear_peso(self.rng, ovo["pesos"])
+                g = GARANTIA.get(ovo["id"])
+                if g:  # mesma regra do ComprarOvo no servidor
+                    n = self.garantia.get(ovo["id"], 0) + 1
+                    if ORDEM.index(raridade) >= ORDEM.index(g["raridade"]):
+                        n = 0
+                    elif n >= g["ovos"]:
+                        raridade, n = g["raridade"], 0
+                    self.garantia[ovo["id"]] = n
+                self.ganhar(raridade, t)
                 return
         self.fundir(t)
 

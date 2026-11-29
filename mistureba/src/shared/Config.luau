@@ -1267,6 +1267,36 @@ Config.Esteira = {
 -- Caixa Surpresa: cai em algum lugar do campo de vez em quando. Quem abrir primeiro ganha.
 -- Códigos de presente (digite em AJUSTES). Cada um vale uma vez por conta.
 -- Para lançar um código novo, é só adicionar aqui e publicar.
+-- FIM DE JOGO: caçar Misturebas raras
+-- Garantia (aparece na loja): a cada N ovos comprados sem tirar a raridade,
+-- o N-ésimo vem com ela garantida. Zera quando a raridade (ou melhor) sai.
+Config.Garantia = {
+	brilhante = { raridade = "lendario", ovos = 40 },
+	estelar = { raridade = "mitico", ovos = 40 },
+	cosmico = { raridade = "mitico", ovos = 8 },
+} :: { [string]: { raridade: string, ovos: number } }
+
+-- Mistureba Procurada: a cada hora o jogo escolhe uma Lendária ou Mítica
+-- (a mesma em todos os servidores). Quem conseguir ela na hora ganha o prêmio.
+Config.Procurada = {
+	duracao = 3600,
+	raridades = { "lendario", "mitico" },
+	premioSegundos = 600, -- 10 min da sua renda
+	premioMinimo = 25000,
+}
+
+-- Coleção Brilhante: cada Mistureba diferente com mutação (ex.: Fenix Dourada)
+-- conta uma vez. Quanto mais, mais renda para sempre. Vale o maior marco.
+Config.MarcosBrilhantes = {
+	{ achadas = 5, bonus = 0.03 },
+	{ achadas = 15, bonus = 0.06 },
+	{ achadas = 30, bonus = 0.12 },
+	{ achadas = 60, bonus = 0.2 },
+	{ achadas = 100, bonus = 0.35 },
+	{ achadas = 150, bonus = 0.5 },
+	{ achadas = 200, bonus = 0.75 },
+}
+
 Config.Codigos = {
 	MISTURA = { nome = "2 min de moedas", segundos = 120, minimo = 1500 },
 	EVENTO = { nome = "um Ovo Doce", ovo = "doce" },

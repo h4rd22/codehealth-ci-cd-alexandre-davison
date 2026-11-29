@@ -193,6 +193,14 @@ local function contarDescobertas(perfil: Dados.Perfil): number
 	return n
 end
 
+local function contarBrilhantes(perfil: Dados.Perfil): number
+	local n = 0
+	for _ in perfil.brilhantes do
+		n += 1
+	end
+	return n
+end
+
 -- Tudo que multiplica a renda: VIP, renascimentos, Misturedex e a melhoria Renda Turbo
 -- amizades entre jogadores do servidor (para o bônus de amigos)
 local amizades: { [Player]: { [Player]: boolean } } = {}
@@ -214,6 +222,7 @@ local function multiplicadorRenda(jogador: Player, perfil: Dados.Perfil): number
 	end
 	m *= 1 + perfil.renascimentos * Config.Renascer.bonusPorRenascimento
 	m *= 1 + Util.bonusDex(contarDescobertas(perfil))
+	m *= 1 + Util.bonusBrilhantes(contarBrilhantes(perfil))
 	m *= 1 + Util.efeitoUpgrade(perfil.upgrades, "renda")
 	if jogador.MembershipType == Enum.MembershipType.Premium then
 		m *= 1 + Config.PremiumBonus
@@ -267,6 +276,35 @@ local function descobrir(jogador: Player, perfil: Dados.Perfil, idCompleto: stri
 			"Coleção de mutações: " .. m.nome .. " achada! +" .. Util.numero(premioMut) .. " moedas",
 			m.cor
 		)
+	end
+	-- Coleção Brilhante: cada Mistureba com mutação diferente conta uma vez
+	if mutId and not perfil.brilhantes[idCompleto] then
+		perfil.brilhantes[idCompleto] = true
+		local n = contarBrilhantes(perfil)
+		local _, proximo = Util.bonusBrilhantes(n)
+		evAviso:FireClient(
+			jogador,
+			"Coleção Brilhante: "
+				.. Config.PorId[idCompleto].nome
+				.. "! ("
+				.. n
+				.. (if proximo then "/" .. proximo.achadas .. " para o próximo bônus)" else ")"),
+			Config.MutacaoPorId[mutId].cor
+		)
+		for _, marco in Config.MarcosBrilhantes do
+			if marco.achadas == n then
+				evAnuncio:FireAllClients(
+					string.format(
+						"%s juntou %d Misturebas brilhantes! Agora ganha +%d%% de moedas a mais para sempre!",
+						jogador.DisplayName,
+						n,
+						math.floor(marco.bonus * 100)
+					),
+					Color3.fromRGB(255, 220, 120),
+					"jogadores"
+				)
+			end
+		end
 	end
 	if perfil.descobertas[id] then
 		return
@@ -464,6 +502,27 @@ local function darCriatura(jogador: Player, id: string, mostrar: boolean): boole
 	desenharBase(jogador)
 	if mostrar then
 		evChocou:FireClient(jogador, id)
+	end
+	-- Mistureba Procurada da hora: prêmio uma vez por hora
+	local procurada, horaProcurada = Util.procurada(agora())
+	if Util.idBase(id) == procurada and perfil.procurada ~= horaProcurada then
+		perfil.procurada = horaProcurada
+		local premio = math.floor(
+			math.max(Config.Procurada.premioMinimo, rendaPorSegundo(jogador, perfil) * Config.Procurada.premioSegundos)
+		)
+		perfil.moedas += premio
+		local estadoP = estados[jogador]
+		if estadoP then
+			estadoP.sujo = true
+		end
+		task.delay(1, function()
+			aviso(jogador, "PROCURADA CAPTURADA! +" .. Util.numero(premio) .. " moedas!", Color3.fromRGB(255, 120, 60))
+		end)
+		evAnuncio:FireAllClients(
+			jogador.DisplayName .. " pegou a PROCURADA " .. Config.PorId[procurada].nome .. "!",
+			Color3.fromRGB(255, 120, 60),
+			"jogadores"
+		)
 	end
 	local raridade = Config.PorId[id].raridade
 	local mut = Config.PorId[id].mutacao
@@ -1297,7 +1356,26 @@ evComprarOvo.OnServerEvent:Connect(function(jogador, idOvo)
 	end
 	perfil.moedas -= ovo.preco
 	perfil.estatisticas.ovos += 1
-	darCriatura(jogador, sortearCriatura(Util.sortearPeso(ovo.pesos, rng), true, jogador), true)
+	local raridade = Util.sortearPeso(ovo.pesos, rng)
+	-- Garantia: o N-ésimo ovo seguido sem a raridade vem com ela (mostrado na loja)
+	local garantia = Config.Garantia[ovo.id]
+	if garantia then
+		local alvo = table.find(Config.OrdemRaridades, garantia.raridade) or 99
+		local contador = (perfil.garantia[ovo.id] or 0) + 1
+		if (table.find(Config.OrdemRaridades, raridade) or 1) >= alvo then
+			contador = 0
+		elseif contador >= garantia.ovos then
+			raridade = garantia.raridade
+			contador = 0
+			aviso(
+				jogador,
+				"GARANTIA! " .. Config.Raridades[raridade].nome .. " garantida!",
+				Config.Raridades[raridade].cor
+			)
+		end
+		perfil.garantia[ovo.id] = contador
+	end
+	darCriatura(jogador, sortearCriatura(raridade, true, jogador), true)
 	progredir(jogador, "ovos", 1)
 end)
 
@@ -2157,6 +2235,9 @@ local function montarEstado(jogador: Player, estado: Estado, perfil: Dados.Perfi
 		missoesFinal = perfil.missoes.final,
 		premioMissao = premioMissao(jogador, perfil),
 		bonusDex = Util.bonusDex(contarDescobertas(perfil)),
+		brilhantes = contarBrilhantes(perfil),
+		garantia = perfil.garantia,
+		procuradaHora = perfil.procurada,
 		baseIndice = estado.base.indice,
 		fusoes = perfil.estatisticas.fusoes,
 		amigos = amigosNoServidor(jogador),

@@ -283,6 +283,44 @@ local textoStatus = rotulo(tela, {
 	RichText = true,
 })
 
+-- Mistureba Procurada da hora (fim de jogo): cartão à direita com o relógio
+local cartaoProcurada = Instance.new("Frame")
+cartaoProcurada.AnchorPoint = Vector2.new(1, 0)
+cartaoProcurada.Position = UDim2.new(1, -10, 0.5, -170)
+cartaoProcurada.Size = UDim2.fromOffset(230, 92)
+cartaoProcurada.BackgroundColor3 = COR_FUNDO
+cartaoProcurada.BackgroundTransparency = 0.15
+cantos(cartaoProcurada, 14)
+local bordaProcurada = Instance.new("UIStroke")
+bordaProcurada.Thickness = 3
+bordaProcurada.Color = Color3.fromRGB(255, 120, 60)
+bordaProcurada.Parent = cartaoProcurada
+cartaoProcurada.Parent = tela
+rotulo(cartaoProcurada, {
+	Size = UDim2.new(1, -12, 0, 22),
+	Position = UDim2.fromOffset(6, 4),
+	Text = "PROCURADA",
+	TextColor3 = Color3.fromRGB(255, 140, 70),
+})
+local nomeProcurada = rotulo(cartaoProcurada, {
+	Size = UDim2.new(1, -12, 0, 24),
+	Position = UDim2.fromOffset(6, 26),
+	Text = "",
+})
+local chanceProcurada = rotulo(cartaoProcurada, {
+	Size = UDim2.new(1, -12, 0, 18),
+	Position = UDim2.fromOffset(6, 50),
+	Text = "",
+	TextColor3 = Color3.fromRGB(230, 230, 250),
+})
+local relogioProcurada = rotulo(cartaoProcurada, {
+	Size = UDim2.new(1, -12, 0, 18),
+	Position = UDim2.fromOffset(6, 70),
+	Text = "",
+	RichText = true,
+	TextColor3 = COR_AMARELO,
+})
+
 -- Botões da esquerda
 local menu = Instance.new("Frame")
 menu.BackgroundTransparency = 1
@@ -451,6 +489,9 @@ type EstadoTela = {
 	horaDaMistura: number?,
 	pacoteInicial: boolean?,
 	premium: boolean?,
+	brilhantes: number?,
+	garantia: { [string]: number }?,
+	procuradaHora: number?,
 }
 
 local estado: EstadoTela? = nil
@@ -625,6 +666,30 @@ for i, ovo in Config.OvosLoja do
 		local pode = estado ~= nil and estado.moedas >= ovo.preco
 		comprar.BackgroundColor3 = if pode then COR_VERDE else Color3.fromRGB(110, 110, 120)
 	end)
+	-- Garantia: quantos ovos faltam para a raridade vir com certeza
+	local garantia = Config.Garantia[ovo.id]
+	if garantia then
+		local info = Config.Raridades[garantia.raridade]
+		local textoGarantia = rotulo(c, {
+			Size = UDim2.new(1, -28, 0, 22),
+			Position = UDim2.fromOffset(14, 80),
+			Text = "",
+			RichText = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = Color3.fromRGB(230, 230, 250),
+		})
+		table.insert(aoMudarEstado, function()
+			local feitos = if estado and estado.garantia then estado.garantia[ovo.id] or 0 else 0
+			textoGarantia.Text = string.format(
+				'Garantia: <font color="#%s"><b>%s</b></font> em no máximo %d ovos (%d/%d)',
+				info.cor:ToHex(),
+				info.nome,
+				garantia.ovos - feitos,
+				feitos,
+				garantia.ovos
+			)
+		end)
+	end
 end
 rotulo(rolagemOvos, {
 	Size = UDim2.new(1, -12, 0, 24),
@@ -1034,6 +1099,13 @@ local function desenharDex()
 		if proximo then
 			texto ..= string.format("  (%d: +%d%%)", proximo.achadas, math.floor(proximo.bonus * 100))
 		end
+		local brilhantes = estado.brilhantes or 0
+		local bonusB, proximoB = Util.bonusBrilhantes(brilhantes)
+		texto ..= string.format("  ·  Brilhantes %d (+%d%%", brilhantes, math.floor(bonusB * 100))
+		if proximoB then
+			texto ..= string.format(", %d: +%d%%", proximoB.achadas, math.floor(proximoB.bonus * 100))
+		end
+		texto ..= ")"
 		titulo.Text = texto
 		titulo.TextScaled = true
 	end
@@ -2404,6 +2476,25 @@ local function relogio(segundos: number): string
 	segundos = math.max(0, math.ceil(segundos))
 	return string.format("%d:%02d", segundos // 60, segundos % 60)
 end
+
+task.spawn(function()
+	while true do
+		local t = workspace:GetServerTimeNow()
+		local id, hora, fim = Util.procurada(t)
+		local def = Config.PorId[id]
+		local info = Config.Raridades[def.raridade]
+		nomeProcurada.Text = def.nome
+		nomeProcurada.TextColor3 = info.cor
+		bordaProcurada.Color = info.cor
+		chanceProcurada.Text = info.nome .. " · " .. Util.textoUmEm(id)
+		if estado and estado.procuradaHora == hora then
+			relogioProcurada.Text = '<font color="#50D26E">PEGA!</font> Nova em ' .. relogio(fim - t)
+		else
+			relogioProcurada.Text = "Prêmio: 10 min de moedas · " .. relogio(fim - t)
+		end
+		task.wait(1)
+	end
+end)
 task.spawn(function()
 	while true do
 		local t = workspace:GetServerTimeNow()
