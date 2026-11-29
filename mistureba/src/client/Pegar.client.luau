@@ -199,6 +199,13 @@ local function comemorar(raridade: string, ehOvo: boolean, nivel: number)
 	gui.DisplayOrder = 90
 	gui.ResetOnSpawn = false
 	gui.Parent = jogador:WaitForChild("PlayerGui")
+	if somLigado then
+		local brilho = Instance.new("Sound")
+		brilho.SoundId = "rbxassetid://9116394545" -- brilho mágico curto (Pro Sound Effects)
+		brilho.Volume = 0.3 + nivel * 0.06
+		brilho.Parent = gui
+		brilho:Play()
+	end
 	task.spawn(function()
 		for i = 1, 2 + nivel do
 			tocar(gui, 0.9 + i * 0.14, 0.35)

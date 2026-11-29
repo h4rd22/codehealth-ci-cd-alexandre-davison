@@ -166,6 +166,13 @@ local function revelar(id: string)
 		end
 		tocar(gui, 2.2, 0.6)
 		tocar(gui, 1.1, 0.6)
+		if somLigado then
+			local estouro = Instance.new("Sound")
+			estouro.SoundId = "rbxassetid://9125640290" -- puf mágico (Pro Sound Effects)
+			estouro.Volume = 0.7
+			estouro.Parent = gui
+			estouro:Play()
+		end
 	end)
 	task.wait(carga)
 	if meu ~= revelando then

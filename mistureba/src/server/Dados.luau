@@ -34,10 +34,11 @@ export type Perfil = {
 	rastro: string?, -- rastro equipado
 	mutacoes: { [string]: boolean }, -- mutações que o jogador já tirou (coleção)
 	pocoes: number, -- ovos que ainda vão chocar com a Poção de Mutação
-	ajustes: { ocultar: { [string]: boolean }, som: boolean, leve: boolean }, -- tela de Configurações
+	ajustes: { ocultar: { [string]: boolean }, som: boolean, leve: boolean, musica: boolean? }, -- tela de Configurações
 	diaGrupo: number, -- último dia em que pegou o ovo do grupo
 	pacoteInicial: boolean, -- já comprou o Pacote Inicial (só uma vez por conta)
 	passesGanhos: { [string]: boolean }, -- passes que ganhou de presente de outro jogador
+	codigos: { [string]: boolean }, -- códigos de presente já usados
 	trava: { servidor: string, hora: number }?,
 }
 
@@ -84,10 +85,11 @@ local function perfilNovo(): Perfil
 		rastro = nil,
 		pocoes = 0,
 		mutacoes = {},
-		ajustes = { ocultar = {}, som = true, leve = false },
+		ajustes = { ocultar = {}, som = true, leve = false, musica = true },
 		pacoteInicial = false,
 		diaGrupo = 0,
 		passesGanhos = {},
+		codigos = {},
 		trava = nil,
 	}
 end
@@ -210,12 +212,20 @@ local function corrigir(dado: any): Perfil
 		end
 		p.ajustes.som = a.som ~= false
 		p.ajustes.leve = a.leve == true
+		p.ajustes.musica = a.musica ~= false
 	end
 	p.pacoteInicial = dado.pacoteInicial == true
 	if type(dado.passesGanhos) == "table" then
 		for chavePasse in Config.Gamepasses do
 			if dado.passesGanhos[chavePasse] == true then
 				p.passesGanhos[chavePasse] = true
+			end
+		end
+	end
+	if type(dado.codigos) == "table" then
+		for codigo, sim in dado.codigos do
+			if type(codigo) == "string" and #codigo <= 20 and sim == true then
+				p.codigos[codigo] = true
 			end
 		end
 	end

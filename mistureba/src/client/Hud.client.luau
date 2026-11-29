@@ -442,7 +442,7 @@ type EstadoTela = {
 	clima: string?,
 	pocoes: number?,
 	mutacoes: { [string]: boolean }?,
-	ajustes: { ocultar: { [string]: boolean }, som: boolean, leve: boolean }?,
+	ajustes: { ocultar: { [string]: boolean }, som: boolean, leve: boolean, musica: boolean? }?,
 	climaAte: number?,
 	proximoClima: number?,
 	rastros: { [string]: boolean },
@@ -1411,6 +1411,26 @@ local function tocar(tom: number, volume: number)
 	end)
 end
 
+-- Sons da biblioteca do Roblox (APM e Pro Sound Effects, livres para qualquer jogo)
+local SOM_BRILHO = "rbxassetid://9116395089"
+local SOM_VITORIA = "rbxassetid://1836954427"
+local function tocarId(id: string, volume: number)
+	if estado and estado.ajustes and estado.ajustes.som == false then
+		return
+	end
+	local som = Instance.new("Sound")
+	som.SoundId = id
+	som.Volume = volume
+	som.Parent = tela
+	som:Play()
+	som.Ended:Once(function()
+		som:Destroy()
+	end)
+	task.delay(10, function()
+		som:Destroy()
+	end)
+end
+
 local camadaFesta = Instance.new("Frame")
 camadaFesta.Size = UDim2.fromScale(1, 1)
 camadaFesta.BackgroundTransparency = 1
@@ -1429,6 +1449,10 @@ local function festa(nivel: number, cor: Color3)
 			task.wait(0.09)
 		end
 	end)
+	tocarId(SOM_BRILHO, 0.3 + nivel * 0.08)
+	if nivel >= 4 then
+		tocarId(SOM_VITORIA, 0.5)
+	end
 	local centro = cartaoGanhou.Position
 	-- flash da cor da raridade
 	if nivel >= 3 then
@@ -2429,15 +2453,15 @@ local botaoAjustes = botao(tela, "AJUSTES", Color3.fromRGB(90, 95, 130), {
 	Size = UDim2.fromOffset(110, 46),
 })
 
-local function ajustesAtuais(): { ocultar: { [string]: boolean }, som: boolean, leve: boolean }
+local function ajustesAtuais(): { ocultar: { [string]: boolean }, som: boolean, leve: boolean, musica: boolean? }
 	local a = estado and estado.ajustes
 	if not a then
-		return { ocultar = {}, som = true, leve = false }
+		return { ocultar = {}, som = true, leve = false, musica = true }
 	end
 	return a
 end
 
-local function salvarAjustes(a: { ocultar: { [string]: boolean }, som: boolean, leve: boolean })
+local function salvarAjustes(a: { ocultar: { [string]: boolean }, som: boolean, leve: boolean, musica: boolean? })
 	if estado then
 		estado.ajustes = a
 	end
@@ -2502,13 +2526,67 @@ end, function()
 	a.som = not a.som
 	salvarAjustes(a)
 end)
-linhaAjuste(21, "Modo leve (menos efeitos, bom para celular)", Color3.new(1, 1, 1), function()
+linhaAjuste(21, "Música de fundo", Color3.new(1, 1, 1), function()
+	return ajustesAtuais().musica ~= false
+end, function()
+	local a = table.clone(ajustesAtuais())
+	a.musica = a.musica == false
+	salvarAjustes(a)
+end)
+linhaAjuste(22, "Modo leve (menos efeitos, bom para celular)", Color3.new(1, 1, 1), function()
 	return ajustesAtuais().leve
 end, function()
 	local a = table.clone(ajustesAtuais())
 	a.leve = not a.leve
 	salvarAjustes(a)
 end)
+-- Códigos de presente
+do
+	local c = cartao(rolagemAjustes, 64, 25)
+	local caixaCodigo = Instance.new("TextBox")
+	caixaCodigo.Size = UDim2.new(1, -190, 1, -18)
+	caixaCodigo.Position = UDim2.fromOffset(12, 9)
+	caixaCodigo.BackgroundColor3 = Color3.fromRGB(30, 26, 52)
+	caixaCodigo.Font = FONTE
+	caixaCodigo.TextScaled = true
+	caixaCodigo.TextColor3 = Color3.new(1, 1, 1)
+	caixaCodigo.PlaceholderText = "Digite um código"
+	caixaCodigo.PlaceholderColor3 = Color3.fromRGB(150, 145, 180)
+	caixaCodigo.Text = ""
+	caixaCodigo.ClearTextOnFocus = false
+	caixaCodigo.Parent = c
+	cantos(caixaCodigo)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 8)
+	pad.PaddingRight = UDim.new(0, 8)
+	pad.PaddingTop = UDim.new(0, 4)
+	pad.PaddingBottom = UDim.new(0, 4)
+	pad.Parent = caixaCodigo
+	local resgatar = botao(c, "RESGATAR", COR_VERDE, {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0.5, 0),
+		Size = UDim2.fromOffset(160, 46),
+	})
+	local function enviar()
+		if caixaCodigo.Text ~= "" then
+			ev("Codigo"):FireServer(caixaCodigo.Text)
+			caixaCodigo.Text = ""
+		end
+	end
+	resgatar.MouseButton1Click:Connect(enviar)
+	caixaCodigo.FocusLost:Connect(function(enter)
+		if enter then
+			enviar()
+		end
+	end)
+	rotulo(rolagemAjustes, {
+		Size = UDim2.new(1, -12, 0, 24),
+		LayoutOrder = 24,
+		Text = "CÓDIGOS: tente MISTURA (novos códigos saem no grupo do jogo!)",
+		TextColor3 = Color3.fromRGB(255, 230, 120),
+	})
+end
+
 rotulo(rolagemAjustes, {
 	Size = UDim2.new(1, -12, 0, 24),
 	LayoutOrder = 30,

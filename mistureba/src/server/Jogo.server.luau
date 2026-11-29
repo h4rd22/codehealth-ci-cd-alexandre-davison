@@ -55,6 +55,7 @@ local evAviso = remote("Aviso")
 local evAnuncio = remote("Anuncio")
 local evClima = remote("Clima")
 local evAjustes = remote("Ajustes")
+local evCodigo = remote("Codigo")
 local evChocou = remote("Chocou")
 local evRoleta = remote("Roleta") -- qual prêmio saiu, para a tela girar até ele
 
@@ -1409,8 +1410,49 @@ evAjustes.OnServerEvent:Connect(function(jogador, novos)
 			end
 		end
 	end
-	perfil.ajustes = { ocultar = ocultar, som = novos.som ~= false, leve = novos.leve == true }
+	perfil.ajustes = {
+		ocultar = ocultar,
+		som = novos.som ~= false,
+		leve = novos.leve == true,
+		musica = novos.musica ~= false,
+	}
 	estado.sujo = true
+end)
+
+-- Códigos de presente: cada código vale uma vez por conta
+evCodigo.OnServerEvent:Connect(function(jogador, digitado)
+	local estado, perfil = estados[jogador], Dados.obter(jogador)
+	if not estado or not perfil or type(digitado) ~= "string" or not liberado(estado, "codigo", 1) then
+		return
+	end
+	local texto = string.upper((string.gsub(digitado, "%s", "")))
+	local premio = if #texto <= 20 then Config.Codigos[texto] else nil
+	if not premio then
+		aviso(jogador, "Código inválido. Confira se digitou certinho!", Color3.fromRGB(255, 110, 110))
+		return
+	end
+	if perfil.codigos[texto] then
+		aviso(jogador, "Você já usou o código " .. texto .. ".", Color3.fromRGB(255, 200, 80))
+		return
+	end
+	perfil.codigos[texto] = true
+	estado.sujo = true
+	if premio.segundos then
+		local valor = math.floor(math.max(premio.minimo or 0, rendaPorSegundo(jogador, perfil) * premio.segundos))
+		perfil.moedas += valor
+		aviso(jogador, "CÓDIGO " .. texto .. ": +" .. Util.numero(valor) .. " moedas!", Color3.fromRGB(120, 255, 140))
+	elseif premio.ovo then
+		for _, ovo in Config.OvosLoja do
+			if ovo.id == premio.ovo then
+				aviso(
+					jogador,
+					"CÓDIGO " .. texto .. ": você ganhou " .. premio.nome .. "!",
+					Color3.fromRGB(120, 255, 140)
+				)
+				darCriatura(jogador, sortearCriatura(Util.sortearPeso(ovo.pesos, rng), true, jogador), true)
+			end
+		end
+	end
 end)
 
 evVender.OnServerEvent:Connect(function(jogador, vaga)

@@ -1265,6 +1265,14 @@ Config.Esteira = {
 }
 
 -- Caixa Surpresa: cai em algum lugar do campo de vez em quando. Quem abrir primeiro ganha.
+-- Códigos de presente (digite em AJUSTES). Cada um vale uma vez por conta.
+-- Para lançar um código novo, é só adicionar aqui e publicar.
+Config.Codigos = {
+	MISTURA = { nome = "2 min de moedas", segundos = 120, minimo = 1500 },
+	EVENTO = { nome = "um Ovo Doce", ovo = "doce" },
+	OBRIGADO = { nome = "um Ovo Brilhante", ovo = "brilhante" },
+} :: { [string]: { nome: string, segundos: number?, minimo: number?, ovo: string? } }
+
 Config.CaixaSurpresa = {
 	intervalo = 300,
 	duracao = 45, -- some se ninguém abrir
