@@ -1386,11 +1386,11 @@ Config.Jogador = {
 -- Com ID 0 a insígnia não é entregue.
 ------------------------------------------------------------------------
 Config.Insignias = {
-	bemvindo = 0, -- entrou no jogo
-	fusao = 0, -- primeira fusão
-	lendaria = 0, -- achou uma Lendária (ou mais rara)
-	mitica = 0, -- achou uma Mítica (ou mais rara)
-	colecionador = 0, -- achou Config.InsigniaColecao Misturebas diferentes
+	bemvindo = 857343059016529, -- entrou no jogo
+	fusao = 2037766878266269, -- primeira fusão
+	lendaria = 1207079665349531, -- achou uma Lendária (ou mais rara)
+	mitica = 2570498449634083, -- achou uma Mítica (ou mais rara)
+	colecionador = 1214636064282362, -- achou Config.InsigniaColecao Misturebas diferentes
 }
 Config.InsigniaColecao = 20
 
