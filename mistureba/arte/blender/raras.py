@@ -715,12 +715,44 @@ def tartaplaneta():
     cone((0, 1.15, 0.45), 0.16, 0.0, 0.45, verde, rot=(-1.3, 0, 0), sub=1, verts=10)
 
 
+def raposanterna():
+    """Raposa com uma lanterna de papel acesa na ponta do rabo e cachecol azul."""
+    laranja, branco, escuro = "ff8a2a", "fff6ea", "3a2418"
+    zc, topo = bicho(laranja, branco, "7a4a1e", humor="feliz")
+    for lado in (-1, 1):
+        cone((0.52 * lado, 0.05, topo + 0.12), 0.36, 0.02, 0.85, laranja, rot=(0, 0.32 * lado, 0), verts=4, sub=1)
+        cone((0.52 * lado, -0.06, topo + 0.08), 0.2, 0.0, 0.55, branco, rot=(0, 0.32 * lado, 0), verts=4, sub=1)
+    # focinho
+    esfera((0, -0.86, zc - 0.1), (0.22, 0.16, 0.12), branco)
+    esfera((0, -1.0, zc - 0.05), (0.07, 0.045, 0.05), escuro, sub=0, seg=12)
+    # cachecol azul com pontas caindo
+    toro((0, 0, zc - 0.52), 0.86, 0.12, "3a7bff", esc=(1.0, 0.95, 1.0))
+    caixa((0.45, -0.76, zc - 0.76), (0.13, 0.06, 0.24), "3a7bff", rot=(0, 0.25, 0), bevel=0.05)
+    # rabo fofo subindo atrás, ponta branca
+    pts = [(0.25, 0.9, 0.45), (0.55, 1.25, 0.8), (0.7, 1.35, 1.3), (0.6, 1.2, 1.75)]
+    for i, p in enumerate(pts):
+        r = 0.36 - 0.03 * i
+        esfera(p, (r, r, r * 1.15), laranja if i < 3 else branco)
+    # lanterna de papel pendurada na ponta
+    lx, ly, lz = 0.6, 1.05, 2.45
+    barra((0.6, 1.2, 1.95), (lx, ly, lz + 0.38), 0.025, escuro, verts=6)
+    esfera((lx, ly, lz), (0.36, 0.36, 0.42), "ffcf3a", "Neon", seg=24)
+    for dz in (-0.2, 0.0, 0.2):
+        r = 0.36 * math.sqrt(max(1 - (dz / 0.42) ** 2, 0.05))
+        toro((lx, ly, lz + dz), r + 0.01, 0.018, "e8452c")
+    cilindro((lx, ly, lz + 0.4), 0.17, 0.08, "e8452c", bevel=0.02)
+    cilindro((lx, ly, lz - 0.4), 0.17, 0.08, "e8452c", bevel=0.02)
+    for k in range(4):
+        a = k / 4 * math.tau
+        barra((lx + 0.08 * math.cos(a), ly + 0.08 * math.sin(a), lz - 0.44), (lx + 0.1 * math.cos(a), ly + 0.1 * math.sin(a), lz - 0.7), 0.015, "ffd23a", verts=5)
+
+
 RARAS = [
     ("dragalaxia", dragalaxia), ("fenixicara", fenixicara), ("nuvemcornio", nuvemcornio),
     ("pinguivulcao", pinguivulcao), ("reimistureba", reimistureba), ("bugigangacosmica", bugigangacosmica),
     ("misturebasuprema", misturebasuprema), ("microleao", microleao), ("baleiastelo", baleiastelo),
     ("girafatrem", girafatrem), ("castelobo", castelobo), ("trovanguru", trovanguru), ("aquariorca", aquariorca),
-    ("gatocoptero", gatocoptero), ("tartaplaneta", tartaplaneta),
+    ("gatocoptero", gatocoptero), ("tartaplaneta", tartaplaneta), ("raposanterna", raposanterna),
 ]
 
 # ---------------- montar ----------------

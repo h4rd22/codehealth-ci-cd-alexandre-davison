@@ -328,13 +328,14 @@ local function trocarPorMalha(modelo: Model, corpo: BasePart, id: string, e: num
 			if nomeMat == "Glass" then
 				p.Transparency = 0.55
 			end
-		end
-		for _, filho in p:GetChildren() do
-			if filho:IsA("SurfaceAppearance") then
-				filho:Destroy() -- a cor vem do nome, não de textura
+			for _, filho in p:GetChildren() do
+				if filho:IsA("SurfaceAppearance") then
+					filho:Destroy() -- a cor vem do nome, não de textura
+				end
 			end
+			p.TextureID = ""
 		end
-		p.TextureID = ""
+		-- sem cor no nome (modelos do Meshy): a textura do próprio modelo fica
 		p.Anchored = false
 		p.CanCollide = false
 		p.CanTouch = false
