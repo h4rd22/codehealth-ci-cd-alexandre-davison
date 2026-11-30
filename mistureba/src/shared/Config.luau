@@ -1012,6 +1012,22 @@ Config.Criaturas = {
 		},
 	},
 	{
+		id = "gatocoptero",
+		nome = "Gatocóptero",
+		raridade = "mitico",
+		renda = 4000,
+		descricao = "Um gato com hélice na cabeça e óculos de piloto. Pousa onde quiser, sempre em pé.",
+		corpo = { forma = "bola", cor = c(255, 154, 60), tamanho = Vector3.new(2.6, 2.4, 2.4) },
+		extras = {
+			{
+				forma = "bloco",
+				cor = c(255, 210, 58),
+				tamanho = Vector3.new(4.4, 0.15, 0.4),
+				posicao = Vector3.new(0, 2.1, 0),
+			},
+		},
+	},
+	{
 		id = "misturebasuprema",
 		nome = "Mistureba Suprema",
 		raridade = "secreto",
@@ -1039,6 +1055,22 @@ Config.Criaturas = {
 				tamanho = Vector3.new(1.2, 1.2, 1.2),
 				posicao = Vector3.new(0, 2.6, 0),
 				material = "Neon",
+			},
+		},
+	},
+	{
+		id = "tartaplaneta",
+		nome = "Tartaplaneta",
+		raridade = "secreto",
+		renda = 15000,
+		descricao = "Só nasce da fusão de Aquariorca com Trovanguru. Carrega um planeta inteiro no casco, com luas e tudo.",
+		corpo = { forma = "bola", cor = c(111, 214, 122), tamanho = Vector3.new(3, 2, 3) },
+		extras = {
+			{
+				forma = "bola",
+				cor = c(242, 164, 94),
+				tamanho = Vector3.new(2.6, 2.4, 2.6),
+				posicao = Vector3.new(0, 1.2, 0.3),
 			},
 		},
 	},
@@ -1355,6 +1387,7 @@ Config.Receitas = {
 	{ a = "pinguivulcao", b = "nuvemcornio", resultado = "reimistureba" },
 	{ a = "baleiastelo", b = "girafatrem", resultado = "bugigangacosmica" },
 	{ a = "fenixicara", b = "dragalaxia", resultado = "misturebasuprema" },
+	{ a = "aquariorca", b = "trovanguru", resultado = "tartaplaneta" },
 }
 
 ------------------------------------------------------------------------

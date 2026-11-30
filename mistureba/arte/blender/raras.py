@@ -595,11 +595,132 @@ def aquariorca():
     _reg(ob, "2d3246", "SmoothPlastic", "Peca", 1)
 
 
+# ---------------- novas (2026-11-30) ----------------
+def barra(p0, p1, raio, cor, matl="SmoothPlastic", verts=10, papel="Peca"):
+    """Cilindro ligando dois pontos."""
+    a, b = Vector(p0), Vector(p1)
+    d = b - a
+    bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=raio, depth=d.length, location=(a + b) / 2)
+    ob = bpy.context.object
+    ob.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+    return _reg(ob, cor, matl, papel, 0)
+
+
+def gatocoptero():
+    """Gato-helicóptero: hélice no lugar das orelhas do meio, óculos de aviador, esquis e rabo com hélice."""
+    rx, ry, rz = 1.0, 0.92, 0.88
+    laranja, creme, metal, amarelo = "ff9a3c", "fff1dc", "5c6b8a", "ffd23a"
+    zc = 1.12
+    esfera((0, 0, zc), (rx, ry, rz), laranja, papel="Corpo", seg=28)
+    esfera((0, -ry * 0.5, zc - 0.3), (0.58, 0.45, 0.48), creme, papel="Barriga")
+    # listras de gato malhado nas costas e na testa
+    for i in range(3):
+        a = math.radians(70 + i * 20)
+        esfera((0, ry * math.cos(a) * 0.98, zc + rz * math.sin(a) * 0.98), (0.55 - 0.08 * i, 0.07, 0.09), "d9661e", rot=(a - math.pi / 2, 0, 0), sub=1)
+    for lado in (-1, 1):
+        esfera((0.96 * lado, 0.0, zc + 0.05), (0.07, 0.42, 0.08), "d9661e", sub=1)
+    # orelhas de gato
+    for lado in (-1, 1):
+        cone((0.55 * lado, 0.05, zc + rz - 0.05), 0.3, 0.02, 0.6, laranja, rot=(0, 0.35 * lado, 0), verts=4, sub=1)
+        cone((0.55 * lado, -0.04, zc + rz - 0.07), 0.16, 0.0, 0.36, "ffb6c8", rot=(0, 0.35 * lado, 0), verts=4, sub=1)
+    rosto(rx, ry, rz, zc, "62e08a", "sorrisao")
+    # bigodes
+    for lado in (-1, 1):
+        for k in (-1, 0, 1):
+            x0 = 0.42 * lado
+            barra((x0, -0.82, zc - 0.25), (x0 + 0.75 * lado, -0.8, zc - 0.25 + 0.12 * k), 0.018, "ffffff", verts=6)
+    # nariz
+    esfera((0, -0.93, zc - 0.13), (0.09, 0.05, 0.065), "ff6f95", sub=0, seg=12)
+    # óculos de aviador na testa
+    zg = zc + 0.62
+    for lado in (-1, 1):
+        x = 0.3 * lado
+        k = 1 - (x / rx) ** 2 - ((zg - zc) / rz) ** 2
+        y = -ry * math.sqrt(max(k, 0.02)) - 0.06
+        toro((x, y, zg), 0.2, 0.06, "8b5a2b", rot=(math.pi / 2 - 0.5, 0, 0))
+        esfera((x, y + 0.02, zg), (0.18, 0.06, 0.18), "8fe8ff", "Glass", rot=(-0.5, 0, 0), sub=0, seg=16)
+    caixa((0, -0.86, zg + 0.02), (0.1, 0.04, 0.05), "8b5a2b", rot=(-0.5, 0, 0), bevel=0.02)
+    for lado in (-1, 1):
+        esfera((0.62 * lado, -0.62, zg - 0.05), (0.2, 0.2, 0.06), "8b5a2b", rot=(-0.55, 0, 0.9 * lado), sub=1)
+    # mastro e hélice grande
+    cilindro((0, 0.05, zc + rz + 0.22), 0.09, 0.5, metal, bevel=0.02, verts=16)
+    esfera((0, 0.05, zc + rz + 0.5), (0.2, 0.2, 0.13), amarelo)
+    for i in range(3):
+        a = i / 3 * math.tau + 0.3
+        cx, cy = 0.95 * math.cos(a), 0.05 + 0.95 * math.sin(a)
+        caixa((cx, cy, zc + rz + 0.52), (0.9, 0.13, 0.03), amarelo, rot=(0.12, 0, a), bevel=0.03)
+        esfera((1.78 * math.cos(a), 0.05 + 1.78 * math.sin(a), zc + rz + 0.52), (0.1, 0.13, 0.04), "ff3d5e", rot=(0, 0, a), sub=0, seg=10)
+    # rabo de gato subindo, com hélice pequena na ponta
+    pts = [(0, 0.85, zc - 0.5), (0.25, 1.25, zc - 0.25), (0.35, 1.45, zc + 0.25), (0.3, 1.45, zc + 0.75)]
+    for i, p in enumerate(pts):
+        esfera(p, (0.2 - 0.02 * i, 0.2 - 0.02 * i, 0.24), laranja if i % 2 == 0 else "d9661e")
+    tx, ty, tz = 0.3, 1.45, zc + 1.0
+    esfera((tx, ty, tz), (0.08, 0.08, 0.08), metal, sub=0, seg=10)
+    for a in (0, math.pi):
+        caixa((tx + 0.25 * math.cos(a), ty, tz + 0.25 * math.sin(a)), (0.25, 0.03, 0.06), amarelo, rot=(0, -a, 0), bevel=0.02)
+    # esquis de pouso
+    for lado in (-1, 1):
+        barra((0.62 * lado, -0.95, 0.12), (0.62 * lado, 0.95, 0.12), 0.07, metal, verts=12)
+        esfera((0.62 * lado, -0.98, 0.18), (0.075, 0.12, 0.1), metal, rot=(-0.5, 0, 0), sub=0, seg=12)
+        for yy in (-0.45, 0.45):
+            barra((0.62 * lado, yy, 0.12), (0.42 * lado, yy, 0.55), 0.05, metal, verts=8)
+    # patinhas segurando o manche
+    for lado in (-1, 1):
+        esfera((0.85 * lado, -0.42, zc - 0.32), (0.2, 0.22, 0.2), creme)
+
+
+def tartaplaneta():
+    """Tartaruga que carrega um planeta com anel no casco, com luas girando em volta."""
+    verde, verde_esc, creme = "6fd67a", "3fa857", "f6f0c8"
+    zc = 0.62
+    # corpo baixinho (barriga/pele) e patas
+    esfera((0, 0.05, zc), (1.0, 1.05, 0.5), verde, papel="Corpo", seg=28)
+    for lx in (-1, 1):
+        for ly in (-1, 1):
+            esfera((0.78 * lx, 0.62 * ly + 0.05, 0.22), (0.28, 0.3, 0.24), verde)
+            for k in (-1, 0, 1):
+                esfera((0.78 * lx + 0.1 * k, 0.62 * ly + 0.05 - 0.26, 0.06), (0.06, 0.05, 0.05), creme, sub=0, seg=8)
+    # cabeça grande e fofa na frente
+    hz = 1.2
+    hy = -1.2
+    esfera((0, hy + 0.35, 0.85), (0.32, 0.4, 0.3), verde)  # pescoço
+    esfera((0, hy, hz), (0.62, 0.55, 0.52), verde)
+    _rosto_em((0, hy), 0.62, 0.55, 0.52, hz, "5aa0ff", "sorrisao")
+    # o planeta-casco (listras de Júpiter)
+    pz = 1.35
+    cores = ["ff9a5c", "ffc98a", "e8743b", "ffd9a8", "d65a2e"]
+    esfera((0, 0.25, pz), (1.12, 1.12, 1.05), "f2a45e", papel="Casco", seg=32)
+    for i, zz in enumerate((-0.55, -0.25, 0.05, 0.35, 0.65)):
+        r = math.sqrt(max(1 - (zz / 1.05) ** 2, 0.05))
+        toro((0, 0.25, pz + zz), 1.1 * r, 0.075, cores[i], esc=(1, 1, 0.8))
+    # grande mancha vermelha
+    esfera((0.62, -0.62, pz - 0.18), (0.22, 0.12, 0.14), "c83b2a", rot=(0, 0, -0.78), sub=1)
+    # anel inclinado brilhante (dois tons)
+    anel = (-0.38, 0.18, 0)
+    toro((0, 0.25, pz), 1.55, 0.11, "b9a4ff", rot=anel, esc=(1, 1, 0.25))
+    toro((0, 0.25, pz), 1.78, 0.07, "6fd0ff", "Neon", rot=anel, esc=(1, 1, 0.25))
+    toro((0, 0.25, pz), 1.98, 0.05, "ff9ad8", rot=anel, esc=(1, 1, 0.25))
+    # luinhas e estrelas em volta
+    for i, (c, s) in enumerate([("dfe6ff", 0.2), ("ff8ad0", 0.15), ("8fffd8", 0.13)]):
+        a = (0.4, 2.6, 3.9)[i]
+        x, y = 2.15 * math.cos(a), 0.25 + 2.05 * math.sin(a)
+        esfera((x, y, pz + 0.55 * math.sin(a + 1)), (s, s, s), c, "Neon" if i else "SmoothPlastic", sub=1, seg=14)
+    for i in range(6):
+        a = i / 6 * math.tau + 0.2
+        estrela4((1.5 * math.cos(a), 0.25 + 1.5 * math.sin(a), pz + 1.0 + 0.2 * math.sin(i)), 0.14, "fff3a0")
+    # astronauta pequeno de bandeirinha no topo do planeta
+    caixa((0.05, 0.3, pz + 1.3), (0.015, 0.015, 0.32), "dfe6f5", bevel=0.005)
+    caixa((0.2, 0.3, pz + 1.52), (0.15, 0.01, 0.09), "ff3d5e", bevel=0.005)
+    # cauda curtinha
+    cone((0, 1.15, 0.45), 0.16, 0.0, 0.45, verde, rot=(-1.3, 0, 0), sub=1, verts=10)
+
+
 RARAS = [
     ("dragalaxia", dragalaxia), ("fenixicara", fenixicara), ("nuvemcornio", nuvemcornio),
     ("pinguivulcao", pinguivulcao), ("reimistureba", reimistureba), ("bugigangacosmica", bugigangacosmica),
     ("misturebasuprema", misturebasuprema), ("microleao", microleao), ("baleiastelo", baleiastelo),
     ("girafatrem", girafatrem), ("castelobo", castelobo), ("trovanguru", trovanguru), ("aquariorca", aquariorca),
+    ("gatocoptero", gatocoptero), ("tartaplaneta", tartaplaneta),
 ]
 
 # ---------------- montar ----------------
