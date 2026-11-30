@@ -1780,6 +1780,8 @@ local ganhouInfo = rotulo(cartaoGanhou, {
 	TextStrokeTransparency = 0.5,
 	ZIndex = 4,
 })
+local escalaInfo = Instance.new("UIScale")
+escalaInfo.Parent = ganhouInfo
 local chipsGanhou = Instance.new("Frame")
 chipsGanhou.BackgroundTransparency = 1
 chipsGanhou.Size = UDim2.new(1, -20, 0, 26)
@@ -2001,13 +2003,36 @@ local function mostrarGanhou(id: string, extras: any)
 	else
 		escalaNome.Scale = 1
 	end
-	ganhouInfo.Text = string.format(
-		'<font color="#%s">+%s/s</font>     <font color="#%s">%s</font>',
-		COR_VERDE:ToHex(),
-		Util.numero(def.renda),
-		Util.corUmEm(id):ToHex(),
-		Util.textoUmEm(id)
-	)
+	local function textoInfo(chance: string): string
+		return string.format(
+			'<font color="#%s">+%s/s</font>     <font color="#%s">%s</font>',
+			COR_VERDE:ToHex(),
+			Util.numero(def.renda),
+			Util.corUmEm(id):ToHex(),
+			chance
+		)
+	end
+	ganhouInfo.Text = textoInfo(Util.textoUmEm(id))
+	-- Épica para cima: a chance "conta" de 1 até o valor real e dá um pulo (suspense!)
+	local alvoChance = Util.umEm(id)
+	if alvoChance and alvoChance >= 100 and nivel >= 3 then
+		task.spawn(function()
+			local passos = 16
+			for k = 1, passos do
+				if meu ~= idGanhou then
+					return
+				end
+				ganhouInfo.Text = textoInfo("1 em " .. Util.numero(math.floor(alvoChance ^ (k / passos))))
+				task.wait(0.035)
+			end
+			ganhouInfo.Text = textoInfo(Util.textoUmEm(id) .. "!")
+			escalaInfo.Scale = 1.4
+			TweenService:Create(escalaInfo, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+			tocar(2, 0.4)
+		end)
+	else
+		escalaInfo.Scale = 1
+	end
 	bordaGanhou.Color = cor
 	haloGanhou.BackgroundColor3 = cor
 	fundoGanhou.Color = ColorSequence.new(COR_FUNDO:Lerp(cor, 0.22), COR_FUNDO)

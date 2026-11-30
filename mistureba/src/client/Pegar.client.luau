@@ -278,6 +278,68 @@ local function comemorar(raridade: string, ehOvo: boolean, nivel: number)
 	end)
 end
 
+-- COMBO: cada ovo a mais que você carrega ao mesmo tempo mostra "x2", "x3"...
+-- com uma nota mais aguda a cada um. Um rótulo só, reaproveitado (sem lixo na tela).
+local telaCombo = Instance.new("ScreenGui")
+telaCombo.Name = "Combo"
+telaCombo.IgnoreGuiInset = true
+telaCombo.DisplayOrder = 85
+telaCombo.ResetOnSpawn = false
+telaCombo.Parent = jogador:WaitForChild("PlayerGui")
+local rotuloCombo = Instance.new("TextLabel")
+rotuloCombo.AnchorPoint = Vector2.new(0.5, 0.5)
+rotuloCombo.Position = UDim2.fromScale(0.5, 0.32)
+rotuloCombo.Size = UDim2.fromScale(0.3, 0.06)
+rotuloCombo.BackgroundTransparency = 1
+rotuloCombo.Font = Enum.Font.FredokaOne
+rotuloCombo.TextScaled = true
+rotuloCombo.TextColor3 = Color3.fromRGB(255, 220, 80)
+rotuloCombo.Visible = false
+rotuloCombo.Parent = telaCombo
+local contornoCombo = Instance.new("UIStroke")
+contornoCombo.Thickness = 3
+contornoCombo.Color = Color3.fromRGB(28, 18, 48)
+contornoCombo.Parent = rotuloCombo
+local escalaCombo = Instance.new("UIScale")
+escalaCombo.Parent = rotuloCombo
+local CORES_COMBO = {
+	Color3.fromRGB(255, 220, 80),
+	Color3.fromRGB(255, 150, 60),
+	Color3.fromRGB(255, 90, 160),
+	Color3.fromRGB(170, 110, 255),
+	Color3.fromRGB(90, 220, 255),
+}
+local idCombo = 0
+local function mostrarCombo(n: number)
+	idCombo += 1
+	local meu = idCombo
+	rotuloCombo.Text = "COMBO x" .. n .. "!"
+	rotuloCombo.TextColor3 = CORES_COMBO[math.min(n - 1, #CORES_COMBO)]
+	rotuloCombo.TextTransparency = 0
+	contornoCombo.Transparency = 0
+	rotuloCombo.Visible = true
+	escalaCombo.Scale = 0.5 + math.min(n, 6) * 0.05
+	tween(escalaCombo, 0.3, { Scale = 1 + math.min(n, 6) * 0.08 }, Enum.EasingStyle.Back)
+	tocar(telaCombo, 1 + n * 0.12, 0.4)
+	task.delay(1.4, function()
+		if meu == idCombo then
+			tween(rotuloCombo, 0.3, { TextTransparency = 1 })
+			tween(contornoCombo, 0.3, { Transparency = 1 })
+		end
+	end)
+end
+
+local function contarOvos(carga: Instance): number
+	local n = 0
+	for _, d in carga:GetDescendants() do
+		if type(d:GetAttribute("Raridade")) == "string" then
+			n += 1
+		end
+	end
+	return n
+end
+local ultimosOvos = 0
+
 -- O servidor refaz a carga toda vez que ela muda; só comemora quando a raridade
 -- mais alta carregada SOBE (pegar o 2º ovo comum depois de um lendário não repete).
 local ultimoNivel = 0
@@ -294,11 +356,17 @@ local function vigiar(personagem: Model)
 		-- ficou mais de 1 s sem carregar nada: começa do zero
 		if soltouEm > 0 and os.clock() - soltouEm > 1 then
 			ultimoNivel = 0
+			ultimosOvos = 0
 		end
 		if raridade and nivel >= 2 and nivel > ultimoNivel then
 			comemorar(raridade, ehOvo, nivel)
 		end
 		ultimoNivel = math.max(ultimoNivel, nivel)
+		local ovos = contarOvos(filho)
+		if ovos >= 2 and ovos > ultimosOvos then
+			mostrarCombo(ovos)
+		end
+		ultimosOvos = ovos
 	end)
 	personagem.ChildRemoved:Connect(function(filho)
 		if filho.Name == "Carga" then
