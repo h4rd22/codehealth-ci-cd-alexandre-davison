@@ -1766,6 +1766,12 @@ local ganhouNome = rotulo(cartaoGanhou, {
 	TextStrokeTransparency = 0.2,
 	ZIndex = 4,
 })
+-- De Lendária para cima o nome vem na cor da raridade, com um brilho passando (dopamina!)
+local brilhoNome = Instance.new("UIGradient")
+brilhoNome.Enabled = false
+brilhoNome.Parent = ganhouNome
+local escalaNome = Instance.new("UIScale")
+escalaNome.Parent = ganhouNome
 local ganhouInfo = rotulo(cartaoGanhou, {
 	Size = UDim2.new(1, -40, 0, 24),
 	Position = UDim2.fromOffset(20, 274),
@@ -1979,6 +1985,22 @@ local function mostrarGanhou(id: string, extras: any)
 	seloGanhou.BackgroundColor3 = info.cor:Lerp(Color3.new(0, 0, 0), 0.15)
 	seloTexto.Text = if mut then string.upper(info.nome .. " · " .. mut.nome) else string.upper(info.nome)
 	ganhouNome.Text = def.nome
+	local nomeRaro = (table.find(Config.OrdemRaridades, def.raridade) or 1) >= 4
+	ganhouNome.TextColor3 = Color3.new(1, 1, 1)
+	brilhoNome.Enabled = nomeRaro
+	if nomeRaro then
+		brilhoNome.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, info.cor),
+			ColorSequenceKeypoint.new(0.45, info.cor),
+			ColorSequenceKeypoint.new(0.5, info.cor:Lerp(Color3.new(1, 1, 1), 0.75)),
+			ColorSequenceKeypoint.new(0.55, info.cor),
+			ColorSequenceKeypoint.new(1, info.cor),
+		})
+		escalaNome.Scale = 1.35
+		TweenService:Create(escalaNome, TweenInfo.new(0.5, Enum.EasingStyle.Elastic), { Scale = 1 }):Play()
+	else
+		escalaNome.Scale = 1
+	end
 	ganhouInfo.Text = string.format(
 		'<font color="#%s">+%s/s</font>     <font color="#%s">%s</font>',
 		COR_VERDE:ToHex(),
@@ -2027,6 +2049,9 @@ local function mostrarGanhou(id: string, extras: any)
 		local inicio = os.clock()
 		giroGanhou = RunService.RenderStepped:Connect(function()
 			local t = os.clock() - inicio
+			if brilhoNome.Enabled then
+				brilhoNome.Offset = Vector2.new((t * 0.9) % 2 - 1, 0)
+			end
 			local chegada = 1 - (1 - math.min(t / 0.4, 1)) ^ 3
 			local ang = math.pi + math.sin(t * 1.3) * 0.65
 			local d = distancia * (1.6 - 0.6 * chegada)

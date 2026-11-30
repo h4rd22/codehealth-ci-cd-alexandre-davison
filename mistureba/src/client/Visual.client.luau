@@ -271,7 +271,7 @@ local function revelar(id: string)
 	nome.Position = UDim2.fromScale(0.5, 0.8)
 	nome.Size = UDim2.fromScale(0.8, 0.07)
 	nome.Text = def.nome
-	nome.TextColor3 = Color3.new(1, 1, 1)
+	nome.TextColor3 = cor -- nome na cor da raridade (só Lendária+ chega aqui)
 	local bordaNome = nome:FindFirstChildOfClass("UIStroke")
 	if bordaNome then
 		bordaNome.Color = Color3.new(0, 0, 0)
