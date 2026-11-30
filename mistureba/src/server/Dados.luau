@@ -42,6 +42,10 @@ export type Perfil = {
 	garantia: { [string]: number }, -- ovos da loja seguidos sem a raridade garantida
 	brilhantes: { [string]: boolean }, -- Coleção Brilhante: Misturebas com mutação já achadas
 	procurada: number, -- última hora em que pegou o prêmio da Procurada
+	trancadas: { [string]: string }, -- vaga -> id da Mistureba trancada (não vai para fusão/venda/troca)
+	fusao: { auto: boolean, ate: string, mutacoes: boolean }, -- fusão automática (mutacoes = funde as com mutação também)
+	temas: { [string]: boolean }, -- temas da base comprados
+	tema: string?, -- tema da base em uso
 	trava: { servidor: string, hora: number }?,
 }
 
@@ -96,6 +100,10 @@ local function perfilNovo(): Perfil
 		garantia = {},
 		brilhantes = {},
 		procurada = 0,
+		trancadas = {},
+		fusao = { auto = false, ate = Config.AutoFusao.ate, mutacoes = false },
+		temas = {},
+		tema = nil,
 		trava = nil,
 	}
 end
@@ -252,6 +260,30 @@ local function corrigir(dado: any): Perfil
 	end
 	if type(dado.procurada) == "number" and dado.procurada == dado.procurada then
 		p.procurada = math.floor(dado.procurada)
+	end
+	if type(dado.trancadas) == "table" then
+		for vaga, id in dado.trancadas do
+			if type(vaga) == "string" and type(id) == "string" and p.criaturas[vaga] == id then
+				p.trancadas[vaga] = id
+			end
+		end
+	end
+	if type(dado.fusao) == "table" then
+		p.fusao.auto = dado.fusao.auto == true
+		p.fusao.mutacoes = dado.fusao.mutacoes == true
+		if table.find(Config.AutoFusao.opcoesAte, dado.fusao.ate) then
+			p.fusao.ate = dado.fusao.ate
+		end
+	end
+	if type(dado.temas) == "table" then
+		for _, t in Config.TemasBase do
+			if dado.temas[t.id] == true then
+				p.temas[t.id] = true
+			end
+		end
+	end
+	if type(dado.tema) == "string" and p.temas[dado.tema] then
+		p.tema = dado.tema
 	end
 	p.trava = dado.trava
 	return p
