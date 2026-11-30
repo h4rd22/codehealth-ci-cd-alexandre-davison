@@ -1382,6 +1382,19 @@ Config.Jogador = {
 }
 
 ------------------------------------------------------------------------
+-- Insígnias (badges). Criar no Creator Hub é grátis (até 5 por dia por jogo).
+-- Com ID 0 a insígnia não é entregue.
+------------------------------------------------------------------------
+Config.Insignias = {
+	bemvindo = 0, -- entrou no jogo
+	fusao = 0, -- primeira fusão
+	lendaria = 0, -- achou uma Lendária (ou mais rara)
+	mitica = 0, -- achou uma Mítica (ou mais rara)
+	colecionador = 0, -- achou Config.InsigniaColecao Misturebas diferentes
+}
+Config.InsigniaColecao = 20
+
+------------------------------------------------------------------------
 -- Robux. Os IDs ficam 0 até serem criados no Creator Hub (é grátis criar).
 -- Com ID 0 o botão aparece como "em breve".
 ------------------------------------------------------------------------

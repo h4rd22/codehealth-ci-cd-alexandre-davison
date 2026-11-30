@@ -263,8 +263,42 @@ imgs.prod_presente = [512, 512, cartao('#ff5b6e', '#ff8a96', `
   </g>
   ${sparkle(90, 110, 2.5)}${sparkle(430, 120, 2.5)}`, 'AGORA!', '#fff36b')];
 
+// ---------- insígnias (512, o Roblox mostra em círculo: tudo dentro do círculo central) ----------
+function insignia(c1, c2, conteudo, rotulo, corRotulo = '#fff') {
+  return () => svg(512, 512, `${raios(512, 512, 256, 256, c1, c2, 20)}
+  <circle cx="256" cy="256" r="236" fill="none" stroke="#fff" stroke-width="14" opacity=".55"/>
+  <circle cx="256" cy="230" r="150" fill="#fff" opacity=".35" filter="url(#blur)"/>
+  ${conteudo}
+  ${texto(256, 420, rotulo.length > 9 ? 50 : 62, rotulo, corRotulo)}`);
+}
+imgs.insignia_bemvindo = [512, 512, insignia('#4fb6ff', '#7fcbff', `
+  ${egg(256, 270, 2.0, '#fff6a8', '#ffb300', '#ffffff', 0, '#fff')}
+  ${critter(256, 205, 1.0, ...C.rosa, 'coelho')}
+  <path d="M156,262 L182,240 L208,264 L232,238 L256,264 L280,236 L304,264 L330,240 L356,262 C356,340 312,384 256,384 C200,384 156,340 156,262Z" fill="url(#ouro)" stroke="${OUT_STROKE}" stroke-width="9" stroke-linejoin="round"/>
+  ${sparkle(120, 150, 2.4)}${sparkle(392, 160, 2)}`, 'BEM-VINDO!', '#fff36b')];
+imgs.insignia_fusao = [512, 512, insignia('#a77bff', '#c3a4ff', `
+  ${critter(150, 200, 0.85, ...C.azul, 'tubarao')}
+  ${critter(362, 200, 0.85, ...C.laranja, 'gato', { flip: true })}
+  ${texto(256, 180, 90, '+', '#fff')}
+  <circle cx="256" cy="322" r="80" fill="#fff6a8" opacity=".7" filter="url(#blur)"/>
+  ${critter(256, 322, 0.85, ...C.amarelo, 'basico', { coroa: true })}
+  ${sparkle(110, 320, 2)}${sparkle(402, 320, 2)}${sparkle(256, 92, 2.2)}`, '1ª FUSÃO', '#fff36b')];
+imgs.insignia_lendaria = [512, 512, insignia('#ffb52e', '#ffd25a', `
+  <circle cx="256" cy="240" r="130" fill="#fff6a8" opacity=".8" filter="url(#blur)"/>
+  ${critter(256, 250, 1.45, '#ffd93b', '#fff6c4', 'dragao', { coroa: true })}
+  ${sparkle(110, 140, 2.8)}${sparkle(404, 140, 2.4)}${sparkle(410, 320, 1.8, '#fff6a8')}${sparkle(100, 320, 1.8)}`, 'LENDÁRIA!', '#fff')];
+imgs.insignia_mitica = [512, 512, insignia('#ff4f7b', '#ff86a3', `
+  <circle cx="256" cy="240" r="140" fill="#ffd0e0" opacity=".8" filter="url(#blur)"/>
+  ${critter(256, 255, 1.45, '#b07bff', '#eadcff', 'chifre', { coroa: true })}
+  ${sparkle(100, 150, 2.8, '#fff36b')}${sparkle(410, 150, 2.6)}${sparkle(420, 330, 2)}${sparkle(92, 330, 2, '#fff36b')}`, 'MÍTICA!', '#fff36b')];
+imgs.insignia_colecionador = [512, 512, insignia('#3fc9a8', '#6fdcc0', `
+  ${critter(160, 175, 0.7, ...C.verde, 'antena')}${critter(256, 160, 0.7, ...C.rosa, 'coelho')}${critter(352, 175, 0.7, ...C.azul, 'tubarao')}
+  ${critter(190, 292, 0.7, ...C.laranja, 'gato')}${critter(322, 292, 0.7, ...C.roxo, 'chifre')}
+  ${texto(256, 368, 64, '20', '#fff36b')}
+  ${sparkle(86, 260, 2)}${sparkle(426, 260, 2)}`, 'COLECIONADOR', '#fff')];
+
 (async () => {
-  const b64 = require('fs').readFileSync(path.join(D, 'fonts/_gP_1RrxsjcxVyin9l9n_j2RSg.ttf')).toString('base64');
+  const b64 = require('fs').readFileSync(['fonts/_gP_1RrxsjcxVyin9l9n_j2RSg.ttf', 'fonts/LuckiestGuy-Regular.ttf'].map((f) => path.join(D, f)).find((f) => require('fs').existsSync(f))).toString('base64');
   const fontCss = `@font-face{font-family:'Luckiest Guy';src:url(data:font/ttf;base64,${b64}) format('truetype')}`;
   const browser = await chromium.launch();
   const page = await browser.newPage({ deviceScaleFactor: 1 });

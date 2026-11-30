@@ -18,6 +18,7 @@ local Loja = require(script.Parent.Loja)
 local Troca = require(script.Parent.Troca)
 local Esteira = require(script.Parent.Esteira)
 local Placar = require(script.Parent.Placar)
+local Insignias = require(script.Parent.Insignias)
 
 local rng = Random.new()
 
@@ -310,6 +311,7 @@ local function descobrir(jogador: Player, perfil: Dados.Perfil, idCompleto: stri
 		return
 	end
 	perfil.descobertas[id] = true
+	Insignias.conferir(jogador, perfil)
 	local premio = Config.PorId[id].renda * Config.PremioDescobertaSegundos
 	perfil.moedas += premio
 	evAviso:FireClient(
@@ -1221,6 +1223,8 @@ local function entrar(jogador: Player)
 	desenharBase(jogador)
 	desenharPorta(estados[jogador])
 	criarLeaderstats(jogador)
+	Insignias.dar(jogador, "bemvindo")
+	Insignias.conferir(jogador, perfil)
 
 	jogador.CharacterAdded:Connect(function(personagem)
 		aoPersonagem(jogador, personagem)
@@ -1263,6 +1267,7 @@ local function sair(jogador: Player)
 		donoDaBase[estado.base.indice] = nil
 		estados[jogador] = nil
 	end
+	Insignias.sair(jogador)
 	Dados.sair(jogador)
 end
 
@@ -1453,6 +1458,7 @@ evFundir.OnServerEvent:Connect(function(jogador, vagaA, vagaB)
 	descobrir(jogador, perfil, resultado :: string)
 	perfil.estatisticas.fusoes += 1
 	progredir(jogador, "fusoes", 1)
+	Insignias.dar(jogador, "fusao")
 	arrumarGuardadas(jogador, perfil)
 	desenharBase(jogador)
 	evChocou:FireClient(jogador, resultado)
