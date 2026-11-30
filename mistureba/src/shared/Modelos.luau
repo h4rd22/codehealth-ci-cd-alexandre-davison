@@ -828,28 +828,31 @@ function Criaturas.modelo(id: string): Model
 		end
 	end
 
-	-- brilho de boneco de vinil: reflexo branco no alto da cabeça, do lado da luz
-	local reflexo = oval3(
-		modelo,
-		corpo,
-		Color3.new(1, 1, 1),
-		Vector3.new(0.75, 0.45, 0.3) * e,
-		Vector3.new(-0.75, 1.05, -0.85) * e,
-		Enum.Material.Neon,
-		CFrame.Angles(math.rad(-40), math.rad(25), math.rad(25))
-	)
-	reflexo.Name = "Reflexo"
-	reflexo.Transparency = 0.55
-	reflexo.CanQuery = false
-	rosto(
-		modelo,
-		corpo,
-		e,
-		if especial then especial.iris elseif nivel >= 2 then raridade.cor else Color3.fromRGB(150, 95, 60)
-	)
-	-- as especiais já têm asas/coroa próprias; os enfeites de raridade são para as outras
-	if not especial then
-		enfeites(modelo, corpo, e, nivel, raridade.cor)
+	-- modelos 3D (Blender/Meshy) já têm rosto, brilho e enfeites próprios
+	if not usouMalha then
+		-- brilho de boneco de vinil: reflexo branco no alto da cabeça, do lado da luz
+		local reflexo = oval3(
+			modelo,
+			corpo,
+			Color3.new(1, 1, 1),
+			Vector3.new(0.75, 0.45, 0.3) * e,
+			Vector3.new(-0.75, 1.05, -0.85) * e,
+			Enum.Material.Neon,
+			CFrame.Angles(math.rad(-40), math.rad(25), math.rad(25))
+		)
+		reflexo.Name = "Reflexo"
+		reflexo.Transparency = 0.55
+		reflexo.CanQuery = false
+		rosto(
+			modelo,
+			corpo,
+			e,
+			if especial then especial.iris elseif nivel >= 2 then raridade.cor else Color3.fromRGB(150, 95, 60)
+		)
+		-- as especiais já têm asas/coroa próprias; os enfeites de raridade são para as outras
+		if not especial then
+			enfeites(modelo, corpo, e, nivel, raridade.cor)
+		end
 	end
 	local corAura = if especial then especial.aura else raridade.cor
 
