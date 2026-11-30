@@ -216,8 +216,8 @@ local function comemorar(raridade: string, ehOvo: boolean, nivel: number)
 	-- 3) faixa no alto da tela
 	local faixa = Instance.new("TextLabel")
 	faixa.AnchorPoint = Vector2.new(0.5, 0.5)
-	faixa.Position = UDim2.fromScale(0.5, 0.2)
-	faixa.Size = UDim2.fromScale(0.7, 0.09)
+	faixa.Position = UDim2.fromScale(0.5, 0.18)
+	faixa.Size = UDim2.fromScale(0.5, 0.065)
 	faixa.BackgroundTransparency = 1
 	faixa.Font = Enum.Font.FredokaOne
 	faixa.TextScaled = true
@@ -227,7 +227,7 @@ local function comemorar(raridade: string, ehOvo: boolean, nivel: number)
 	faixa.TextColor3 = cor
 	faixa.Parent = gui
 	local contorno = Instance.new("UIStroke")
-	contorno.Thickness = 4
+	contorno.Thickness = 3
 	contorno.Color = Color3.fromRGB(28, 18, 48)
 	contorno.Parent = faixa
 	local escala = Instance.new("UIScale")
@@ -237,8 +237,8 @@ local function comemorar(raridade: string, ehOvo: boolean, nivel: number)
 	local subtitulo: TextLabel? = nil
 	if ehOvo then
 		local s = faixa:Clone()
-		s.Position = UDim2.fromScale(0.5, 0.27)
-		s.Size = UDim2.fromScale(0.5, 0.045)
+		s.Position = UDim2.fromScale(0.5, 0.235)
+		s.Size = UDim2.fromScale(0.4, 0.032)
 		s.Text = "Leve para a sua base antes que roubem!"
 		s.TextColor3 = Color3.new(1, 1, 1)
 		s.Parent = gui

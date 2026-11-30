@@ -19,7 +19,8 @@ type Opcoes = {
 	anunciar: (texto: string, cor: Color3, tipo: string?) -> (),
 }
 
-type Item = { modelo: Model, x: number, id: string, preco: number, vendido: boolean }
+-- subir: quanto o pivô fica acima dos pés (calculado uma vez só, não a cada quadro)
+type Item = { modelo: Model, raiz: BasePart?, subir: number, x: number, id: string, preco: number, vendido: boolean }
 
 local COMPRIMENTO = Mapa.RAIO_CAMPO * 2 + 8
 local ALTURA = 0.35
@@ -134,7 +135,17 @@ function Esteira.iniciar(opcoes: Opcoes)
 		local preco = precoDe(id)
 		local modelo = Criaturas.modelo(id)
 		modelo.Parent = pastaItens
-		local item: Item = { modelo = modelo, x = -COMPRIMENTO / 2, id = id, preco = preco, vendido = false }
+		modelo:PivotTo(CFrame.new())
+		local caixaCf, caixaTam = modelo:GetBoundingBox()
+		local item: Item = {
+			modelo = modelo,
+			raiz = modelo.PrimaryPart,
+			subir = -(caixaCf.Position.Y - caixaTam.Y / 2),
+			x = -COMPRIMENTO / 2,
+			id = id,
+			preco = preco,
+			vendido = false,
+		}
 		etiqueta(modelo, id, preco)
 		local raiz = modelo.PrimaryPart
 		if raiz then
@@ -184,12 +195,16 @@ function Esteira.iniciar(opcoes: Opcoes)
 				end
 				table.remove(itens, i)
 			else
+				-- LEVE: só a peça-raiz se move (as outras estão soldadas nela), então o
+				-- servidor manda 1 posição por Mistureba em vez de dezenas de peças
 				local pulo = math.abs(math.sin(item.x * 1.3)) * 0.4
-				local cf = CFrame.new(item.x, ALTURA + pulo, 0) * CFrame.Angles(0, -math.pi / 2, 0)
-				local caixaCf, caixaTam = item.modelo:GetBoundingBox()
-				local fundo = caixaCf.Position.Y - caixaTam.Y / 2
-				local pivo = item.modelo:GetPivot()
-				item.modelo:PivotTo(cf + Vector3.new(0, pivo.Position.Y - fundo, 0))
+				local cf = CFrame.new(item.x, ALTURA + pulo + item.subir, 0) * CFrame.Angles(0, -math.pi / 2, 0)
+				local raiz = item.raiz
+				if raiz and raiz.Anchored then
+					raiz.CFrame = cf * raiz.PivotOffset:Inverse()
+				else
+					item.modelo:PivotTo(cf)
+				end
 			end
 		end
 	end)
