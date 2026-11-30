@@ -197,6 +197,20 @@ local function criarBase(indice: number, pasta: Folder): Base
 	}
 end
 
+-- Pinta a base com um tema comprado (nil = volta às cores de fábrica).
+local PECAS_TEMA = { Chao = "chao", Parede = "parede", Faixa = "faixa", Pedestal = "pedestal" }
+function Mapa.pintar(base: Base, tema: any)
+	for _, peca in base.modelo:GetChildren() do
+		local campo = PECAS_TEMA[peca.Name]
+		if campo and peca:IsA("BasePart") then
+			if peca:GetAttribute("CorOriginal") == nil then
+				peca:SetAttribute("CorOriginal", peca.Color)
+			end
+			peca.Color = if tema then tema[campo] else peca:GetAttribute("CorOriginal") :: Color3
+		end
+	end
+end
+
 -- Céu, cores mais vivas e um brilho leve: o mapa tem que chamar atenção na miniatura.
 local function iluminar()
 	Lighting.ClockTime = 14.5

@@ -21,6 +21,10 @@ Jogo original de pegar, fundir e roubar criaturas. Ovos de cristal caem no meio 
 
 **Fusão:** duas da mesma raridade viram uma da raridade seguinte. As duas secretas só saem por receita.
 
+**Fusão automática:** no painel Fusão, FUNDIR TUDO junta os pares mais fracos de uma vez e AUTO faz isso sozinho a cada 4 s (até a raridade escolhida; com mutação só se o jogador ligar). Misturebas trancadas no cadeadinho (Minha base) ficam fora de fusão, venda e troca. Ingredientes de receita secreta que o jogador tem ficam de fora.
+
+**Onde gastar moedas:** ovos, fusão, vagas, Renascer, Melhorias (Renda Turbo, Trevo, Tênis, Cadeado Forte, Fusão Barata, Roleta Rápida, Cofrinho), Rastros e Temas da base.
+
 ## Robux, do jeito justo para criança
 - Nada abre sozinho na tela. A loja só aparece quando o jogador clica.
 - Todo ovo com sorte (inclusive o pago) mostra as chances antes da compra, como o Roblox exige.

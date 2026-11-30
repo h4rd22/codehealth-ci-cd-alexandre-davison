@@ -527,6 +527,11 @@ type EstadoTela = {
 	moedas: number,
 	renda: number,
 	criaturas: { [string]: string },
+	trancadas: { [string]: boolean }?,
+	fusao: { auto: boolean, ate: string, mutacoes: boolean }?,
+	descontoFusao: number?,
+	temas: { [string]: boolean }?,
+	tema: string?,
 	guardadas: number,
 	vagas: number,
 	precoMelhoria: number?,
@@ -568,6 +573,8 @@ type EstadoTela = {
 
 local estado: EstadoTela? = nil
 local aoMudarEstado: { () -> () } = {}
+-- aviso no rodapé feito pela própria tela (a função de verdade é ligada mais embaixo)
+local avisoLocal: (string, Color3) -> () = function(_texto: string, _cor: Color3) end
 
 ------------------------------------------------------------------------
 -- Painéis
@@ -839,7 +846,7 @@ end)
 local painelFusao, rolagemFusao = novoPainel("Fusão", COR_ROXO)
 local escolhidas: { string } = {}
 local topoFusao = Instance.new("Frame")
-topoFusao.Size = UDim2.new(1, -12, 0, 122)
+topoFusao.Size = UDim2.new(1, -12, 0, 184)
 topoFusao.BackgroundTransparency = 1
 topoFusao.LayoutOrder = 0
 topoFusao.Parent = rolagemFusao
@@ -879,6 +886,74 @@ local botaoFundir = botao(topoFusao, "FUNDIR!", COR_ROXO, {
 	Size = UDim2.fromOffset(170, 60),
 	Position = UDim2.new(1, -174, 0, 10),
 })
+-- 2ª linha: fundir tudo de uma vez e o modo automático
+local NOMES_ATE = { comum = "Comuns", raro = "Raras", epico = "Épicas", lendario = "Lendárias" }
+local function linhaFusao(texto: string, cor: Color3, x: number, largura: number): TextButton
+	return botao(topoFusao, texto, cor, {
+		Size = UDim2.new(largura, -6, 0, 54),
+		Position = UDim2.new(x, 0, 0, 124),
+	})
+end
+local botaoFundirTudo = linhaFusao("FUNDIR TUDO", COR_ROXO, 0, 0.28)
+local botaoAuto = linhaFusao("AUTO: DESLIGADO", Color3.fromRGB(110, 110, 120), 0.28, 0.27)
+local botaoAte = linhaFusao("Até: Épicas", COR_AZUL, 0.55, 0.22)
+local botaoMutacoes = linhaFusao("Mutações: guardar", COR_AMARELO, 0.77, 0.23)
+
+local function ajusteFusao(): { auto: boolean, ate: string, mutacoes: boolean }
+	local f = estado and estado.fusao
+	return {
+		auto = f ~= nil and f.auto == true,
+		ate = if f then f.ate else Config.AutoFusao.ate,
+		mutacoes = f ~= nil and f.mutacoes == true,
+	}
+end
+local function mudarFusao(mudar: (f: { auto: boolean, ate: string, mutacoes: boolean }) -> ())
+	local f = ajusteFusao()
+	mudar(f)
+	if estado then
+		estado.fusao = f -- muda na hora; o servidor confirma em seguida
+	end
+	ev("AutoFusao"):FireServer(f)
+end
+local function atualizarBotoesFusao()
+	local f = ajusteFusao()
+	botaoAuto.Text = if f.auto then "AUTO: LIGADO" else "AUTO: DESLIGADO"
+	botaoAuto.BackgroundColor3 = if f.auto then COR_VERDE else Color3.fromRGB(110, 110, 120)
+	botaoAte.Text = "Até: " .. (NOMES_ATE[f.ate] or f.ate)
+	botaoMutacoes.Text = if f.mutacoes then "Mutações: fundir" else "Mutações: guardar"
+	botaoMutacoes.BackgroundColor3 = if f.mutacoes then COR_VERMELHO else COR_AMARELO
+end
+atualizarBotoesFusao()
+table.insert(aoMudarEstado, atualizarBotoesFusao)
+botaoFundirTudo.MouseButton1Click:Connect(function()
+	ev("FundirTudo"):FireServer()
+end)
+botaoAuto.MouseButton1Click:Connect(function()
+	mudarFusao(function(f)
+		f.auto = not f.auto
+	end)
+	atualizarBotoesFusao()
+end)
+botaoAte.MouseButton1Click:Connect(function()
+	mudarFusao(function(f)
+		local opcoes = Config.AutoFusao.opcoesAte
+		local i = table.find(opcoes, f.ate) or 0
+		f.ate = opcoes[i % #opcoes + 1]
+	end)
+	atualizarBotoesFusao()
+end)
+botaoMutacoes.MouseButton1Click:Connect(function()
+	mudarFusao(function(f)
+		f.mutacoes = not f.mutacoes
+	end)
+	atualizarBotoesFusao()
+end)
+
+local function custoFusaoTela(raridade: string): number
+	local desconto = if estado then estado.descontoFusao or 0 else 0
+	return math.floor((Config.CustoFusao[raridade] or 0) * (1 - desconto))
+end
+
 local grade = Instance.new("Frame")
 grade.Size = UDim2.new(1, -12, 0, 0)
 grade.AutomaticSize = Enum.AutomaticSize.Y
@@ -900,7 +975,7 @@ local function previaFusao(): (string, boolean)
 		return "Escolha 2 Misturebas.", false
 	end
 	local a, b = Config.PorId[idA], Config.PorId[idB]
-	local custo = Config.CustoFusao[a.raridade] or 0
+	local custo = custoFusaoTela(a.raridade)
 	if Util.receita(idA, idB) then
 		return "RECEITA SECRETA! Custa " .. Util.numero(custo) .. " moedas.", true
 	end
@@ -924,9 +999,10 @@ local function desenharFusao()
 	if not estado then
 		return
 	end
-	-- remove escolhas que não existem mais
+	local trancadas = estado.trancadas or {}
+	-- remove escolhas que não existem mais (ou que foram trancadas)
 	for i = #escolhidas, 1, -1 do
-		if not estado.criaturas[escolhidas[i]] then
+		if not estado.criaturas[escolhidas[i]] or trancadas[escolhidas[i]] then
 			table.remove(escolhidas, i)
 		end
 	end
@@ -947,17 +1023,26 @@ local function desenharFusao()
 		local def = Config.PorId[estado.criaturas[vaga]]
 		local info = Config.Raridades[def.raridade]
 		local selecionada = table.find(escolhidas, vaga) ~= nil
-		local b =
-			botao(grade, "", if selecionada then Color3.fromRGB(110, 90, 170) else COR_CARTAO, { LayoutOrder = ordem })
+		local presa = trancadas[vaga] == true
+		local b = botao(
+			grade,
+			"",
+			if selecionada then Color3.fromRGB(110, 90, 170) elseif presa then Color3.fromRGB(70, 66, 90) else COR_CARTAO,
+			{ LayoutOrder = ordem }
+		)
 		borda(b, if selecionada then Color3.new(1, 1, 1) else info.cor, if selecionada then 4 else 2)
-		rotulo(b, { Size = UDim2.fromScale(1, 0.55), Text = def.nome })
+		rotulo(b, { Size = UDim2.fromScale(1, 0.55), Text = (if presa then "🔒 " else "") .. def.nome })
 		rotulo(b, {
 			Size = UDim2.fromScale(1, 0.4),
 			Position = UDim2.fromScale(0, 0.58),
-			Text = info.nome,
-			TextColor3 = info.cor,
+			Text = if presa then "Trancada" else info.nome,
+			TextColor3 = if presa then Color3.fromRGB(200, 200, 215) else info.cor,
 		})
 		b.MouseButton1Click:Connect(function()
+			if presa then
+				avisoLocal("Essa está trancada. Destranque no cadeadinho em Minha base.", Color3.fromRGB(255, 200, 80))
+				return
+			end
 			local i = table.find(escolhidas, vaga)
 			if i then
 				table.remove(escolhidas, i)
@@ -1076,6 +1161,56 @@ local function desenharBasePainel()
 		ev("Renascer"):FireServer()
 	end)
 
+	-- Vender várias de uma vez (só destravadas e sem mutação)
+	local trancadas = estado.trancadas or {}
+	local cartaoVenda = cartao(rolagemBase, 104, 2)
+	rotulo(cartaoVenda, {
+		Size = UDim2.new(1, -28, 0, 28),
+		Position = UDim2.fromOffset(14, 6),
+		Text = "Vender todas de uma raridade (as trancadas 🔒 e as com mutação ficam)",
+		TextColor3 = Color3.fromRGB(255, 200, 120),
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	for i, raridade in Config.AutoFusao.opcoesAte do
+		local info = Config.Raridades[raridade]
+		local quantas, valor = 0, 0
+		for vaga, id in estado.criaturas do
+			local def = Config.PorId[id]
+			if def.raridade == raridade and not def.mutacao and not trancadas[vaga] then
+				quantas += 1
+				valor += def.renda * Config.VendaSegundos
+			end
+		end
+		local textoVenda = string.format("%s (%d)", info.nome, quantas)
+		local b = botao(
+			cartaoVenda,
+			textoVenda,
+			if quantas > 0 then info.cor:Lerp(Color3.new(0, 0, 0), 0.25) else Color3.fromRGB(110, 110, 120),
+			{
+				Size = UDim2.new(0.25, -10, 0, 54),
+				Position = UDim2.new((i - 1) * 0.25, 10, 0, 40),
+			}
+		)
+		local confirmar = false
+		b.MouseButton1Click:Connect(function()
+			if quantas == 0 then
+				return
+			end
+			if not confirmar then
+				confirmar = true
+				b.Text = "+" .. Util.numero(valor) .. "?"
+				task.delay(3, function()
+					if b.Parent then
+						confirmar = false
+						b.Text = textoVenda
+					end
+				end)
+				return
+			end
+			ev("VenderRaridade"):FireServer(raridade)
+		end)
+	end
+
 	local vagas = {}
 	for vaga in estado.criaturas do
 		table.insert(vagas, vaga)
@@ -1086,25 +1221,40 @@ local function desenharBasePainel()
 	for ordem, vaga in vagas do
 		local def = Config.PorId[estado.criaturas[vaga]]
 		local info = Config.Raridades[def.raridade]
-		local c = cartao(rolagemBase, 56, ordem)
+		local presa = trancadas[vaga] == true
+		local c = cartao(rolagemBase, 56, ordem + 2)
+		-- cadeadinho: trancada não vai para fusão, venda nem troca
+		local cadeado =
+			botao(c, if presa then "🔒" else "🔓", if presa then COR_AMARELO else Color3.fromRGB(95, 90, 120), {
+				Size = UDim2.fromOffset(52, 40),
+				Position = UDim2.new(1, -262, 0, 8),
+			})
+		cadeado.MouseButton1Click:Connect(function()
+			ev("TrancarMistureba"):FireServer(vaga)
+		end)
 		rotulo(c, {
-			Size = UDim2.new(0.6, 0, 0, 30),
+			Size = UDim2.new(1, -280, 0, 30),
 			Position = UDim2.fromOffset(14, 4),
 			Text = def.nome .. "  (" .. info.nome .. ")",
 			TextColor3 = info.cor,
 			TextXAlignment = Enum.TextXAlignment.Left,
 		})
 		rotulo(c, {
-			Size = UDim2.new(0.6, 0, 0, 18),
+			Size = UDim2.new(1, -280, 0, 18),
 			Position = UDim2.fromOffset(14, 34),
-			Text = "+" .. Util.numero(def.renda) .. " moedas/s",
+			Text = "+" .. Util.numero(def.renda) .. " moedas/s" .. (if presa then "  · trancada" else ""),
 			TextColor3 = COR_VERDE,
 			TextXAlignment = Enum.TextXAlignment.Left,
 		})
-		local vender = botao(c, "Vender: " .. Util.numero(def.renda * Config.VendaSegundos), COR_VERMELHO, {
-			Size = UDim2.fromOffset(190, 40),
-			Position = UDim2.new(1, -200, 0, 8),
-		})
+		local vender = botao(
+			c,
+			"Vender: " .. Util.numero(def.renda * Config.VendaSegundos),
+			if presa then Color3.fromRGB(110, 110, 120) else COR_VERMELHO,
+			{
+				Size = UDim2.fromOffset(190, 40),
+				Position = UDim2.new(1, -200, 0, 8),
+			}
+		)
 		local confirmar = false
 		vender.MouseButton1Click:Connect(function()
 			if not confirmar then
@@ -1478,7 +1628,7 @@ listaAvisos.VerticalAlignment = Enum.VerticalAlignment.Bottom
 listaAvisos.HorizontalAlignment = Enum.HorizontalAlignment.Center
 
 local contadorAviso = 0
-ev("Aviso").OnClientEvent:Connect(function(texto: string, cor: Color3)
+local function mostrarAviso(texto: string, cor: Color3)
 	contadorAviso += 1
 	local f = Instance.new("Frame")
 	f.Size = UDim2.fromOffset(540, 40)
@@ -1501,7 +1651,9 @@ ev("Aviso").OnClientEvent:Connect(function(texto: string, cor: Color3)
 	task.delay(4, function()
 		f:Destroy()
 	end)
-end)
+end
+ev("Aviso").OnClientEvent:Connect(mostrarAviso)
+avisoLocal = mostrarAviso
 
 local faixa = rotulo(tela, {
 	AnchorPoint = Vector2.new(0.5, 0),
@@ -1855,7 +2007,9 @@ end
 rotulo(rolagemRoleta, {
 	Size = UDim2.new(1, -16, 0, 120),
 	Position = UDim2.fromOffset(8, 244),
-	Text = "Chances: " .. table.concat(chancesRoleta, " · ") .. "\nUm giro grátis a cada 10 minutos jogando.",
+	Text = "Chances: "
+		.. table.concat(chancesRoleta, " · ")
+		.. "\nUm giro grátis a cada 10 minutos jogando (menos com a Roleta Rápida).",
 	RichText = true,
 	TextWrapped = true,
 	TextScaled = false,
@@ -2198,6 +2352,17 @@ local function desenharTroca()
 			local id = estado.criaturas[vaga]
 			local carta = cartaMistureba(gradeSuas, id, 112, 58)
 			carta.LayoutOrder = i
+			if estado.trancadas and estado.trancadas[vaga] then
+				-- trancada não entra na troca
+				carta.BackgroundTransparency = 0.6
+				rotulo(carta, {
+					Size = UDim2.fromOffset(26, 26),
+					Position = UDim2.new(1, -28, 0, 2),
+					Text = "🔒",
+					ZIndex = 6,
+				})
+				continue
+			end
 			local escolhida = table.find(t.minhasVagas, vaga) ~= nil
 			if escolhida then
 				carta.BackgroundColor3 = COR_VERDE:Lerp(Color3.new(0, 0, 0), 0.3)
@@ -2304,6 +2469,12 @@ local function textoEfeito(u: Config.Upgrade, nivel: number): string
 	local v = nivel * u.porNivel
 	if u.id == "cadeado" then
 		return "+" .. v .. "s"
+	elseif u.id == "fusao" then
+		return "-" .. math.floor(v * 100 + 0.5) .. "%"
+	elseif u.id == "roleta" then
+		return "-" .. v .. "s"
+	elseif u.id == "cofrinho" then
+		return "+" .. v .. "h"
 	end
 	return "+" .. math.floor(v * 100 + 0.5) .. "%"
 end
@@ -2449,6 +2620,59 @@ for i, r in Config.Rastros do
 		end
 	end)
 end
+titulo("Temas da base (só enfeite, todo mundo vê)", 80, Color3.fromRGB(255, 180, 230))
+for i, tema in Config.TemasBase do
+	local c = cartao(rolagemMelhorar, 74, 80 + i)
+	-- amostra: chão com a faixa e um pedestal
+	local amostra = Instance.new("Frame")
+	amostra.Position = UDim2.fromOffset(14, 12)
+	amostra.Size = UDim2.fromOffset(90, 50)
+	amostra.BackgroundColor3 = tema.chao
+	cantos(amostra, 10)
+	borda(amostra, tema.faixa, 4)
+	amostra.Parent = c
+	local parede = Instance.new("Frame")
+	parede.Size = UDim2.new(1, 0, 0, 14)
+	parede.BackgroundColor3 = tema.parede
+	parede.BorderSizePixel = 0
+	cantos(parede, 8)
+	parede.Parent = amostra
+	local pedestal = Instance.new("Frame")
+	pedestal.AnchorPoint = Vector2.new(0.5, 0)
+	pedestal.Position = UDim2.new(0.5, 0, 0, 22)
+	pedestal.Size = UDim2.fromOffset(22, 22)
+	pedestal.BackgroundColor3 = tema.pedestal
+	cantos(pedestal, 11)
+	pedestal.Parent = amostra
+	rotulo(c, {
+		Size = UDim2.new(1, -330, 0, 40),
+		Position = UDim2.fromOffset(116, 16),
+		Text = tema.nome,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	local acao = botao(c, "", COR_VERDE, {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -14, 0.5, 0),
+		Size = UDim2.fromOffset(190, 52),
+	})
+	acao.MouseButton1Click:Connect(function()
+		ev("Tema"):FireServer(tema.id)
+	end)
+	table.insert(atualizarMelhorias, function()
+		if not estado then
+			return
+		end
+		if (estado.temas or {})[tema.id] then
+			local usando = estado.tema == tema.id
+			acao.Text = if usando then "TIRAR" else "USAR"
+			acao.BackgroundColor3 = if usando then COR_VERMELHO else COR_AZUL
+		else
+			acao.Text = Util.numero(tema.preco)
+			acao.BackgroundColor3 = if estado.moedas >= tema.preco then COR_VERDE else Color3.fromRGB(110, 110, 120)
+		end
+	end)
+end
+
 table.insert(aoMudarEstado, function()
 	if painelMelhorar.Visible then
 		for _, f in atualizarMelhorias do

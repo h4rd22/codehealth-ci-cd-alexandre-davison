@@ -286,7 +286,9 @@ class Jogador:
             return
         for raridade in ORDEM[:-2]:
             iguais = sorted((i for i, b in enumerate(self.base) if b[0] == raridade), key=lambda i: self.base[i][1])
-            custo = CUSTO_FUSAO.get(raridade, 0)
+            # melhoria Fusao Barata: desconto no preco
+            desconto = self.upgrades.get("fusao", 0) * UPGRADES["fusao"]["porNivel"] if "fusao" in UPGRADES else 0
+            custo = int(CUSTO_FUSAO.get(raridade, 0) * (1 - desconto))
             if len(iguais) >= 2 and self.moedas >= custo * 2:
                 self.moedas -= custo
                 a, b = iguais[0], iguais[1]
@@ -326,7 +328,9 @@ class Jogador:
                 self.ganhar(sortear_peso(self.rng, RENASCER["ovoPesos"]), t)
             return
         # melhorias permanentes: jogador guloso compra quando custa menos que 4 min de renda
-        for uid in ("renda", "sorte"):
+        for uid in ("renda", "sorte", "fusao", "roleta"):
+            if uid not in UPGRADES:
+                continue
             u = UPGRADES[uid]
             nivel = self.upgrades[uid]
             if nivel < u["max"]:
@@ -365,6 +369,7 @@ def simular(seed: int, vip: bool, horas: float, marcos: list[int]):
     ciclo = CLIMAS["intervalo"] + CLIMAS["duracao"]
     total_peso = sum(c["peso"] for c in CLIMAS["lista"])
     proxima_chuva = 30.0
+    proxima_roleta = 1
     for t in range(1, segundos + 1):
         # clima: comeca 15 min depois de entrar e dura 3 min, sorteado por peso
         fase = t % ciclo
@@ -394,7 +399,9 @@ def simular(seed: int, vip: bool, horas: float, marcos: list[int]):
             ovo = PRESENTE["ovoEspecial"] if presentes % PRESENTE["especialACada"] == 0 else PRESENTE["ovo"]
             j.ganhar(sortear_peso(rng, OVOS[ovo]["pesos"]), t)
         # roleta gratis
-        if t == 1 or t % ROLETA["intervalo"] == 0:
+        if t >= proxima_roleta:
+            # melhoria Roleta Rapida: espera menor entre um giro e outro
+            proxima_roleta = t + ROLETA["intervalo"] - j.upgrades.get("roleta", 0) * UPGRADES["roleta"]["porNivel"] if "roleta" in UPGRADES else t + ROLETA["intervalo"]
             premio = ROLETA["premios"][0]
             alvo = rng.random() * sum(p["peso"] for p in ROLETA["premios"])
             for p in ROLETA["premios"]:

@@ -1638,7 +1638,106 @@ Config.Upgrades = {
 		porNivel = 5,
 		cor = c(200, 140, 255),
 	},
+	{
+		id = "fusao",
+		nome = "Fusão Barata",
+		descricao = "-5% no preço da fusão a cada nível",
+		max = 6,
+		precoBase = 25000,
+		crescimento = 8,
+		porNivel = 0.05,
+		cor = c(200, 110, 255),
+	},
+	{
+		id = "roleta",
+		nome = "Roleta Rápida",
+		descricao = "-30 segundos de espera da roleta grátis a cada nível",
+		max = 4,
+		precoBase = 300000,
+		crescimento = 10,
+		porNivel = 30,
+		cor = c(255, 120, 170),
+	},
+	{
+		id = "cofrinho",
+		nome = "Cofrinho",
+		descricao = "+1 hora de moedas guardadas enquanto você está fora",
+		max = 4,
+		precoBase = 100000,
+		crescimento = 5,
+		porNivel = 1,
+		cor = c(120, 220, 255),
+	},
 } :: { Upgrade }
+
+-- Temas da base: pintam o chão, as paredes e os pedestais da sua base.
+-- Só enfeite (todo mundo vê), não dá vantagem nenhuma.
+export type TemaBase = {
+	id: string,
+	nome: string,
+	preco: number,
+	chao: Color3,
+	parede: Color3,
+	faixa: Color3,
+	pedestal: Color3,
+}
+Config.TemasBase = {
+	{
+		id = "doce",
+		nome = "Doceria",
+		preco = 40000,
+		chao = c(255, 225, 240),
+		parede = c(255, 140, 200),
+		faixa = c(150, 235, 210),
+		pedestal = c(255, 190, 220),
+	},
+	{
+		id = "oceano",
+		nome = "Fundo do Mar",
+		preco = 250000,
+		chao = c(190, 235, 255),
+		parede = c(40, 130, 220),
+		faixa = c(90, 230, 230),
+		pedestal = c(120, 200, 255),
+	},
+	{
+		id = "floresta",
+		nome = "Floresta Mágica",
+		preco = 1500000,
+		chao = c(200, 240, 180),
+		parede = c(70, 160, 80),
+		faixa = c(255, 220, 90),
+		pedestal = c(150, 110, 70),
+	},
+	{
+		id = "galaxia",
+		nome = "Galáxia",
+		preco = 12000000,
+		chao = c(60, 40, 110),
+		parede = c(30, 20, 70),
+		faixa = c(190, 110, 255),
+		pedestal = c(110, 70, 200),
+	},
+	{
+		id = "ouro",
+		nome = "Palácio de Ouro",
+		preco = 90000000,
+		chao = c(255, 245, 200),
+		parede = c(240, 180, 30),
+		faixa = c(255, 255, 255),
+		pedestal = c(255, 210, 60),
+	},
+} :: { TemaBase }
+
+-- Fusão automática e "Fundir tudo": só junta Misturebas destravadas,
+-- da raridade escolhida para baixo, e deixa de fora ingredientes de receita secreta.
+Config.AutoFusao = {
+	intervalo = 4, -- segundos entre uma rodada automática e outra
+	maxPorVez = 30, -- fusões no máximo numa rodada
+	-- até que raridade o "Fundir tudo" junta (as duas Misturebas são desta raridade ou menor)
+	opcoesAte = { "comum", "raro", "epico", "lendario" },
+	ate = "epico",
+}
 
 -- Rastros: enfeite que segue o personagem. Só visual, não dá vantagem nenhuma.
 -- especial: não se compra com moedas, se ganha (renascendo ou no Pacote Inicial)

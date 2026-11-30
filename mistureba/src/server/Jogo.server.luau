@@ -50,6 +50,11 @@ local evGirarRoleta = remote("GirarRoleta")
 local evComprarUpgrade = remote("ComprarUpgrade")
 local evRastro = remote("Rastro")
 local evPresentear = remote("Presentear")
+local evTrancarMistureba = remote("TrancarMistureba")
+local evFundirTudo = remote("FundirTudo")
+local evAutoFusao = remote("AutoFusao")
+local evVenderRaridade = remote("VenderRaridade")
+local evTema = remote("Tema")
 -- servidor -> tela
 local evEstado = remote("Estado")
 local evAviso = remote("Aviso")
@@ -262,6 +267,32 @@ local function precoRenascer(perfil: Dados.Perfil): number
 	return Config.Renascer.precoBase * Config.Renascer.crescimento ^ perfil.renascimentos
 end
 
+-- alguém está carregando esta Mistureba do dono agora?
+local function sendoRoubada(dono: Player, vaga: string): boolean
+	for _, outro in estados do
+		local r = outro.roubo
+		if r and r.dono == dono and r.vaga == vaga then
+			return true
+		end
+	end
+	return false
+end
+
+-- Mistureba trancada pelo dono: não vai para fusão, venda nem troca
+local function trancada(perfil: Dados.Perfil, vaga: string): boolean
+	local id = perfil.trancadas[vaga]
+	return id ~= nil and perfil.criaturas[vaga] == id
+end
+
+-- preço da fusão com o desconto da melhoria Fusão Barata
+local function custoFusao(perfil: Dados.Perfil, raridade: string): number
+	return math.floor((Config.CustoFusao[raridade] or 0) * (1 - Util.efeitoUpgrade(perfil.upgrades, "fusao")))
+end
+
+local function intervaloRoleta(perfil: Dados.Perfil?): number
+	return Config.Roleta.intervalo - Util.efeitoUpgrade(perfil and perfil.upgrades, "roleta")
+end
+
 -- Misturedex: primeira vez com uma Mistureba dá um prêmio.
 local function descobrir(jogador: Player, perfil: Dados.Perfil, idCompleto: string)
 	local id = Util.idBase(idCompleto)
@@ -429,6 +460,13 @@ local function desenharBase(jogador: Player)
 	-- a base mudou: se o jogador estava oferecendo algo numa troca, confere de novo
 	Troca.conferir(jogador)
 	local base = estado.base
+	local tema: Config.TemaBase? = nil
+	for _, t in Config.TemasBase do
+		if t.id == perfil.tema then
+			tema = t
+		end
+	end
+	Mapa.pintar(base, tema)
 	local vagas = totalVagas(jogador, perfil)
 	for i, pedestal in base.pedestais do
 		local ativa = i <= vagas
@@ -859,6 +897,7 @@ local function entregarRoubo(ladrao: Player)
 		return
 	end
 	perfilDono.criaturas[roubo.vaga] = nil
+	perfilDono.trancadas[roubo.vaga] = nil
 	arrumarGuardadas(roubo.dono, perfilDono)
 	perfil.criaturas[vaga] = roubo.id
 	descobrir(ladrao, perfil, roubo.id)
@@ -1054,7 +1093,11 @@ end
 -- Ganhos offline e prêmio diário, logo depois de entrar.
 local function boasVindas(jogador: Player, perfil: Dados.Perfil)
 	if perfil.ultimaSaida > 0 then
-		local segundos = math.clamp(os.time() - perfil.ultimaSaida, 0, Config.Offline.maxHoras * 3600)
+		local segundos = math.clamp(
+			os.time() - perfil.ultimaSaida,
+			0,
+			(Config.Offline.maxHoras + Util.efeitoUpgrade(perfil.upgrades, "cofrinho")) * 3600
+		)
 		local ganho = math.floor(rendaPorSegundo(jogador, perfil) * segundos * Config.Offline.porcento)
 		if ganho > 0 then
 			perfil.moedas += ganho
@@ -1260,6 +1303,7 @@ local function sair(jogador: Player)
 			pedestal.CanCollide = false
 		end
 		estado.base.placa.Text = "Base livre"
+		Mapa.pintar(estado.base, nil)
 		estado.base.porta.Transparency = 1
 		estado.base.porta.CanCollide = false
 		estado.base.botao:SetAttribute("Dono", nil)
@@ -1384,44 +1428,34 @@ evComprarOvo.OnServerEvent:Connect(function(jogador, idOvo)
 	progredir(jogador, "ovos", 1)
 end)
 
-evFundir.OnServerEvent:Connect(function(jogador, vagaA, vagaB)
-	local estado, perfil = estados[jogador], Dados.obter(jogador)
-	if not estado or not perfil or not liberado(estado, "fundir", 0.5) then
-		return
-	end
-	if type(vagaA) ~= "string" or type(vagaB) ~= "string" or vagaA == vagaB then
-		return
-	end
+-- Funde as Misturebas de duas vagas (o resultado fica na vagaA).
+-- Devolve o id que nasceu e a mutação herdada, ou nil e o motivo.
+local function fundirPar(jogador: Player, perfil: Dados.Perfil, vagaA: string, vagaB: string): (string?, string?)
 	local idA, idB = perfil.criaturas[vagaA], perfil.criaturas[vagaB]
-	if not idA or not idB then
-		return
+	if not idA or not idB or vagaA == vagaB then
+		return nil, "Escolha 2 Misturebas."
 	end
-	for _, outro in estados do
-		local r = outro.roubo
-		if r and r.dono == jogador and (r.vaga == vagaA or r.vaga == vagaB) then
-			aviso(jogador, "Essa Mistureba está sendo roubada! Recupere primeiro.")
-			return
-		end
+	if sendoRoubada(jogador, vagaA) or sendoRoubada(jogador, vagaB) then
+		return nil, "Essa Mistureba está sendo roubada! Recupere primeiro."
+	end
+	if trancada(perfil, vagaA) or trancada(perfil, vagaB) then
+		return nil, "Essa Mistureba está trancada. Destranque no cadeadinho para fundir."
 	end
 	local a, b = Config.PorId[idA], Config.PorId[idB]
 	local resultado = Util.receita(idA, idB)
-	local raridadeCusto = a.raridade
 	if not resultado then
 		if a.raridade ~= b.raridade then
-			aviso(jogador, "Só dá para fundir Misturebas da mesma raridade (ou uma receita secreta).")
-			return
+			return nil, "Só dá para fundir Misturebas da mesma raridade (ou uma receita secreta)."
 		end
 		local proxima = Util.proximaRaridade(a.raridade)
 		if not proxima or proxima == "secreto" then
-			aviso(jogador, "Essa dupla não tem receita... ainda. Tente outra combinação!")
-			return
+			return nil, "Essa dupla não tem receita... ainda. Tente outra combinação!"
 		end
 		resultado = sortearCriatura(proxima)
 	end
-	local custo = Config.CustoFusao[raridadeCusto] or 0
+	local custo = custoFusao(perfil, a.raridade)
 	if perfil.moedas < custo then
-		aviso(jogador, "A fusão custa " .. Util.numero(custo) .. " moedas.")
-		return
+		return nil, "A fusão custa " .. Util.numero(custo) .. " moedas."
 	end
 	-- mutação na fusão: cada mutação das duas tem chance de passar;
 	-- se nenhuma passar, ainda pode nascer uma mutação nova (como um ovo)
@@ -1455,29 +1489,200 @@ evFundir.OnServerEvent:Connect(function(jogador, vagaA, vagaB)
 	perfil.moedas -= custo
 	perfil.criaturas[vagaB] = nil
 	perfil.criaturas[vagaA] = resultado
+	perfil.trancadas[vagaA] = nil
+	perfil.trancadas[vagaB] = nil
 	descobrir(jogador, perfil, resultado :: string)
 	perfil.estatisticas.fusoes += 1
 	progredir(jogador, "fusoes", 1)
 	Insignias.dar(jogador, "fusao")
-	arrumarGuardadas(jogador, perfil)
-	desenharBase(jogador)
-	evChocou:FireClient(jogador, resultado)
-	if herdada then
-		aviso(
-			jogador,
-			"A mutação " .. Config.MutacaoPorId[herdada].nome .. " passou na fusão!",
-			Config.MutacaoPorId[herdada].cor
-		)
-	end
-	local raridade = Config.PorId[resultado :: string].raridade
-	if (table.find(Config.OrdemRaridades, raridade) or 1) >= (table.find(Config.OrdemRaridades, "lendario") or 4) then
-		local info = Config.Raridades[raridade]
+	return resultado, herdada
+end
+
+local function ordemRaridade(raridade: string): number
+	return table.find(Config.OrdemRaridades, raridade) or 1
+end
+
+-- anúncio para o servidor quando a fusão dá Lendária ou melhor
+local function anunciarFusao(jogador: Player, resultado: string)
+	local raridade = Config.PorId[resultado].raridade
+	if ordemRaridade(raridade) >= ordemRaridade("lendario") then
 		evAnuncio:FireAllClients(
-			jogador.DisplayName .. " fundiu um(a) " .. Config.PorId[resultado :: string].nome .. "!",
-			info.cor,
+			jogador.DisplayName .. " fundiu um(a) " .. Config.PorId[resultado].nome .. "!",
+			Config.Raridades[raridade].cor,
 			raridade
 		)
 	end
+end
+
+evFundir.OnServerEvent:Connect(function(jogador, vagaA, vagaB)
+	local estado, perfil = estados[jogador], Dados.obter(jogador)
+	if not estado or not perfil or not liberado(estado, "fundir", 0.5) then
+		return
+	end
+	if type(vagaA) ~= "string" or type(vagaB) ~= "string" then
+		return
+	end
+	local resultado, herdadaOuErro = fundirPar(jogador, perfil, vagaA, vagaB)
+	if not resultado then
+		if herdadaOuErro then
+			aviso(jogador, herdadaOuErro)
+		end
+		return
+	end
+	arrumarGuardadas(jogador, perfil)
+	desenharBase(jogador)
+	evChocou:FireClient(jogador, resultado)
+	if herdadaOuErro then
+		local m = Config.MutacaoPorId[herdadaOuErro]
+		aviso(jogador, "A mutação " .. m.nome .. " passou na fusão!", m.cor)
+	end
+	anunciarFusao(jogador, resultado)
+end)
+
+-- Fundir tudo (botão ou modo automático): junta os pares mais fracos da mesma
+-- raridade, da Comum até a raridade escolhida. Fica de fora: trancadas, as com
+-- mutação (se o jogador não ligou) e ingredientes de receita secreta que ele tem.
+-- Devolve quantas fusões fez e se parou por falta de moedas.
+local function fundirTudo(jogador: Player, automatico: boolean): (number, boolean)
+	local estado, perfil = estados[jogador], Dados.obter(jogador)
+	if not estado or not perfil or Troca.emTroca(jogador) then
+		return 0, false
+	end
+	local limite = math.min(ordemRaridade(perfil.fusao.ate), ordemRaridade("lendario"))
+	local tem = {}
+	for _, id in perfil.criaturas do
+		tem[Util.idBase(id)] = true
+	end
+	local protegidas = {}
+	for _, r in Config.Receitas do
+		if tem[r.a] and tem[r.b] then
+			protegidas[r.a] = true
+			protegidas[r.b] = true
+		end
+	end
+	local feitas, faltouMoeda = 0, false
+	local nascidas: { string } = {}
+	while feitas < Config.AutoFusao.maxPorVez do
+		local par: { string }? = nil
+		for ri = 1, limite do
+			local raridade = Config.OrdemRaridades[ri]
+			local vagas = {}
+			for vaga, id in perfil.criaturas do
+				local def = Config.PorId[id]
+				if
+					def.raridade == raridade
+					and not trancada(perfil, vaga)
+					and not protegidas[Util.idBase(id)]
+					and (perfil.fusao.mutacoes or not def.mutacao)
+					and not sendoRoubada(jogador, vaga)
+				then
+					table.insert(vagas, vaga)
+				end
+			end
+			if #vagas >= 2 then
+				if perfil.moedas < custoFusao(perfil, raridade) then
+					faltouMoeda = true
+				else
+					table.sort(vagas, function(x, y)
+						local rx, ry = Config.PorId[perfil.criaturas[x]].renda, Config.PorId[perfil.criaturas[y]].renda
+						if rx ~= ry then
+							return rx < ry
+						end
+						return (tonumber(x) or 0) > (tonumber(y) or 0)
+					end)
+					par = { vagas[1], vagas[2] }
+					break
+				end
+			end
+		end
+		if not par then
+			break
+		end
+		-- o resultado fica na vaga de número menor (frente da base mais arrumada)
+		table.sort(par, function(x, y)
+			return (tonumber(x) or 0) < (tonumber(y) or 0)
+		end)
+		local resultado = fundirPar(jogador, perfil, par[1], par[2])
+		if not resultado then
+			break
+		end
+		feitas += 1
+		table.insert(nascidas, resultado)
+	end
+	if feitas == 0 then
+		return 0, faltouMoeda
+	end
+	arrumarGuardadas(jogador, perfil)
+	desenharBase(jogador)
+	-- mostra a melhor que nasceu; no automático só mostra se for Lendária ou melhor
+	local melhor = nascidas[1]
+	for _, id in nascidas do
+		if Config.PorId[id].renda > Config.PorId[melhor].renda then
+			melhor = id
+		end
+		anunciarFusao(jogador, id)
+	end
+	if not automatico or ordemRaridade(Config.PorId[melhor].raridade) >= ordemRaridade("lendario") then
+		evChocou:FireClient(jogador, melhor)
+	end
+	aviso(
+		jogador,
+		string.format(
+			"%s %d fusão(ões)! A melhor: %s.",
+			if automatico then "Fusão automática:" else "Fundiu tudo:",
+			feitas,
+			Config.PorId[melhor].nome
+		),
+		Color3.fromRGB(200, 150, 255)
+	)
+	return feitas, faltouMoeda
+end
+
+evFundirTudo.OnServerEvent:Connect(function(jogador)
+	local estado = estados[jogador]
+	if not estado or not liberado(estado, "fundirTudo", 1) then
+		return
+	end
+	local feitas, faltouMoeda = fundirTudo(jogador, false)
+	if feitas == 0 then
+		aviso(
+			jogador,
+			if faltouMoeda
+				then "Moedas insuficientes para a próxima fusão."
+				else "Nada para fundir: precisa de 2 Misturebas destravadas da mesma raridade."
+		)
+	end
+end)
+
+evAutoFusao.OnServerEvent:Connect(function(jogador, novo)
+	local estado, perfil = estados[jogador], Dados.obter(jogador)
+	if not estado or not perfil or type(novo) ~= "table" or not liberado(estado, "autoFusao", 0.2) then
+		return
+	end
+	perfil.fusao.auto = novo.auto == true
+	perfil.fusao.mutacoes = novo.mutacoes == true
+	if table.find(Config.AutoFusao.opcoesAte, novo.ate) then
+		perfil.fusao.ate = novo.ate
+	end
+	estado.sujo = true
+end)
+
+evTrancarMistureba.OnServerEvent:Connect(function(jogador, vaga)
+	local estado, perfil = estados[jogador], Dados.obter(jogador)
+	if not estado or not perfil or type(vaga) ~= "string" or not liberado(estado, "trancarMistureba", 0.15) then
+		return
+	end
+	local id = perfil.criaturas[vaga]
+	if not id then
+		return
+	end
+	if trancada(perfil, vaga) then
+		perfil.trancadas[vaga] = nil
+	else
+		perfil.trancadas[vaga] = id
+	end
+	Troca.conferir(jogador)
+	estado.sujo = true
 end)
 
 -- Tela de Configurações do jogador (anúncios escondidos, som, modo leve)
@@ -1548,11 +1753,12 @@ evVender.OnServerEvent:Connect(function(jogador, vaga)
 	if not id then
 		return
 	end
-	for _, outro in estados do
-		local r = outro.roubo
-		if r and r.dono == jogador and r.vaga == vaga then
-			return
-		end
+	if sendoRoubada(jogador, vaga) then
+		return
+	end
+	if trancada(perfil, vaga) then
+		aviso(jogador, "Essa Mistureba está trancada. Destranque para vender.")
+		return
 	end
 	local valor = Config.PorId[id].renda * Config.VendaSegundos
 	perfil.criaturas[vaga] = nil
@@ -1560,6 +1766,86 @@ evVender.OnServerEvent:Connect(function(jogador, vaga)
 	arrumarGuardadas(jogador, perfil)
 	desenharBase(jogador)
 	aviso(jogador, "Vendeu " .. Config.PorId[id].nome .. " por " .. Util.numero(valor) .. " moedas.")
+end)
+
+-- Vender de uma vez todas as Misturebas destravadas de uma raridade (sem mutação)
+evVenderRaridade.OnServerEvent:Connect(function(jogador, raridade)
+	local estado, perfil = estados[jogador], Dados.obter(jogador)
+	if
+		not estado
+		or not perfil
+		or type(raridade) ~= "string"
+		or not Config.Raridades[raridade]
+		or not liberado(estado, "vender", 0.5)
+	then
+		return
+	end
+	local vender = {}
+	for vaga, id in perfil.criaturas do
+		local def = Config.PorId[id]
+		if
+			def.raridade == raridade
+			and not def.mutacao
+			and not trancada(perfil, vaga)
+			and not sendoRoubada(jogador, vaga)
+		then
+			table.insert(vender, vaga)
+		end
+	end
+	-- nunca deixa a base vazia: se ia vender todas, fica a que rende mais
+	if #vender > 0 and #vender == contarCriaturas(perfil) then
+		table.sort(vender, function(x, y)
+			return Config.PorId[perfil.criaturas[x]].renda < Config.PorId[perfil.criaturas[y]].renda
+		end)
+		table.remove(vender)
+	end
+	local total, quantas = 0, #vender
+	for _, vaga in vender do
+		total += Config.PorId[perfil.criaturas[vaga]].renda * Config.VendaSegundos
+		perfil.criaturas[vaga] = nil
+	end
+	if quantas == 0 then
+		aviso(jogador, "Nenhuma " .. Config.Raridades[raridade].nome .. " destravada e sem mutação para vender.")
+		return
+	end
+	perfil.moedas += total
+	arrumarGuardadas(jogador, perfil)
+	desenharBase(jogador)
+	aviso(
+		jogador,
+		string.format("Vendeu %d %s por %s moedas.", quantas, Config.Raridades[raridade].nome, Util.numero(total)),
+		Color3.fromRGB(255, 220, 80)
+	)
+end)
+
+-- Temas da base: comprar uma vez, depois clicar troca ou tira
+evTema.OnServerEvent:Connect(function(jogador, id)
+	local estado, perfil = estados[jogador], Dados.obter(jogador)
+	if not estado or not perfil or type(id) ~= "string" or not liberado(estado, "tema", 0.4) then
+		return
+	end
+	local def: Config.TemaBase? = nil
+	for _, t in Config.TemasBase do
+		if t.id == id then
+			def = t
+		end
+	end
+	if not def then
+		return
+	end
+	if not perfil.temas[id] then
+		if perfil.moedas < def.preco then
+			aviso(jogador, "Moedas insuficientes.")
+			return
+		end
+		perfil.moedas -= def.preco
+		perfil.temas[id] = true
+		perfil.tema = id
+		aviso(jogador, "Tema " .. def.nome .. " comprado! Sua base ficou nova.", def.parede)
+	else
+		perfil.tema = if perfil.tema == id then nil else id
+	end
+	desenharBase(jogador)
 end)
 
 evMelhorar.OnServerEvent:Connect(function(jogador)
@@ -1610,6 +1896,7 @@ evRenascer.OnServerEvent:Connect(function(jogador)
 	soltarTudo(jogador)
 	perfil.moedas = 0
 	perfil.criaturas = { ["1"] = "chaleiruga" }
+	perfil.trancadas = {}
 	perfil.guardadas = {}
 	perfil.melhorias = 0
 	perfil.renascimentos += 1
@@ -1891,7 +2178,7 @@ evGirarRoleta.OnServerEvent:Connect(function(jogador)
 		end
 	end
 	estado.girando = true
-	estado.roletaEm = agora() + Config.Roleta.intervalo
+	estado.roletaEm = agora() + intervaloRoleta(Dados.obter(jogador))
 	estado.sujo = true
 	evRoleta:FireClient(jogador, escolhido)
 	task.delay(DURACAO_GIRO, function()
@@ -2039,15 +2326,7 @@ end
 Troca.iniciar({
 	remotes = pastaRemotes,
 	aviso = aviso,
-	sendoRoubada = function(dono: Player, vaga: string): boolean
-		for _, outro in estados do
-			local r = outro.roubo
-			if r and r.dono == dono and r.vaga == vaga then
-				return true
-			end
-		end
-		return false
-	end,
+	sendoRoubada = sendoRoubada,
 	vagaLivre = vagaLivre,
 	descobrir = descobrir,
 	depois = function(jogador: Player)
@@ -2198,6 +2477,19 @@ local function montarEstado(jogador: Player, estado: Estado, perfil: Dados.Perfi
 		moedas = perfil.moedas,
 		renda = rendaPorSegundo(jogador, perfil),
 		criaturas = perfil.criaturas,
+		trancadas = (function()
+			local t = {}
+			for vaga in perfil.criaturas do
+				if trancada(perfil, vaga) then
+					t[vaga] = true
+				end
+			end
+			return t
+		end)(),
+		fusao = perfil.fusao,
+		descontoFusao = Util.efeitoUpgrade(perfil.upgrades, "fusao"),
+		temas = perfil.temas,
+		tema = perfil.tema,
 		guardadas = #perfil.guardadas,
 		vagas = totalVagas(jogador, perfil),
 		precoMelhoria = Config.Base.melhorias[perfil.melhorias + 1],
@@ -2445,6 +2737,9 @@ RunService.Heartbeat:Connect(function(dt)
 			estado.segundosJogados += 1
 			if estado.segundosJogados % 60 == 0 then
 				progredir(jogador, "minutos", 1)
+			end
+			if perfil.fusao.auto and estado.segundosJogados % Config.AutoFusao.intervalo == 0 then
+				fundirTudo(jogador, true)
 			end
 			if agora() >= estado.presenteEm then
 				estado.presentes += 1

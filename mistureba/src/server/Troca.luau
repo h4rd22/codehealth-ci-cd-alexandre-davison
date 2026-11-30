@@ -122,7 +122,11 @@ local function ofertaValida(p: Player, itens: { Item }): boolean
 		return false
 	end
 	for _, item in itens do
-		if perfil.criaturas[item.vaga] ~= item.id or ganchos.sendoRoubada(p, item.vaga) then
+		if
+			perfil.criaturas[item.vaga] ~= item.id
+			or perfil.trancadas[item.vaga] == item.id
+			or ganchos.sendoRoubada(p, item.vaga)
+		then
 			return false
 		end
 	end
@@ -213,7 +217,8 @@ local function aoOfertar(p: Player, vagas: any)
 			continue
 		end
 		local id = perfil.criaturas[vaga]
-		if id and not ganchos.sendoRoubada(p, vaga) then
+		-- trancada não entra na troca (o dono tranca as favoritas para não perder sem querer)
+		if id and perfil.trancadas[vaga] ~= id and not ganchos.sendoRoubada(p, vaga) then
 			vistas[vaga] = true
 			table.insert(itens, { vaga = vaga, id = id })
 		end
