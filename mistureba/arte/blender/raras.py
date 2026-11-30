@@ -322,19 +322,87 @@ def pinguivulcao():
         caixa((math.sin(a) * 0.98, math.cos(a) * 0.9, z), (0.03, 0.03, 0.15), "ff6a10", "Neon", rot=(0, random.uniform(-0.6, 0.6), a), bevel=0.01)
 
 
+def capa_costas(z_topo, z_baixo, r_topo, r_baixo, cor, y0=0.05, ang=(-15, 195), ondas=7):
+    """Capa aberta só nas costas: meia saia que alarga até o chão, com ondinhas na barra."""
+    me = bpy.data.meshes.new("capa")
+    bm = bmesh.new()
+    nA, nZ = 36, 14
+    grade = []
+    for j in range(nZ + 1):
+        h = j / nZ
+        z = z_topo + (z_baixo - z_topo) * h
+        linha = []
+        for i in range(nA + 1):
+            a = math.radians(ang[0] + (ang[1] - ang[0]) * i / nA)
+            r = r_topo + (r_baixo - r_topo) * (h ** 0.8) + 0.06 * h * math.sin(ondas * a)
+            linha.append(bm.verts.new((r * math.cos(a), y0 + r * math.sin(a), z)))
+        grade.append(linha)
+    for j in range(nZ):
+        for i in range(nA):
+            bm.faces.new((grade[j][i], grade[j][i + 1], grade[j + 1][i + 1], grade[j + 1][i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new("capa", me)
+    bpy.context.collection.objects.link(ob)
+    so = ob.modifiers.new("sol", "SOLIDIFY")
+    so.thickness = 0.06
+    return _reg(ob, cor, "SmoothPlastic", "Capa", 1)
+
+
 def reimistureba():
-    zc, topo = bicho("7348d2", "ffe8b4", "ffc33c", rx=1.05, humor="sorrisao")
-    moeda_coroa(topo + 0.08, 0.55, "ffc328", ["ff2d6a", "46d9ff", "62e08a"])
-    # capa vermelha com gola branca
-    esfera((0, 0.55, zc - 0.05), (1.08, 0.35, 0.98), "d6235a")
-    toro((0, 0.12, zc - 0.62), 0.78, 0.12, "ffffff", esc=(1, 0.95, 0.5))
-    for i in range(10):
-        a = i / 10 * math.tau
-        esfera((0.78 * math.cos(a), 0.12 + 0.74 * math.sin(a), zc - 0.62), (0.05, 0.05, 0.05), "1c1230", sub=0, seg=8)
-    # cetro
-    cilindro((1.25, -0.2, zc + 0.15), 0.06, 1.6, "ffc328", rot=(0, 0.25, 0), verts=12, bevel=0.01)
-    esfera((1.45, -0.2, zc + 0.95), (0.2, 0.2, 0.2), "46d9ff", "Neon")
-    toro((1.45, -0.2, zc + 0.95), 0.24, 0.04, "ffc328", rot=(math.pi / 2, 0, 0))
+    """Rei Mistureba caprichado: coroa de verdade, capa com gola de arminho, bigode real, medalha e cetro na mão."""
+    rx, ry, rz = 1.05, 0.95, 0.98
+    zc, topo = bicho("7348d2", "ffe8b4", "ffc33c", rx=rx, ry=ry, rz=rz, humor="sorrisao")
+    ouro, ouro_esc, veludo = "ffc328", "e59a12", "d6235a"
+
+    def sup(x, z, folga=0.0):
+        k = 1 - (x / rx) ** 2 - ((z - zc) / rz) ** 2
+        return -ry * math.sqrt(max(k, 0.02)) - folga
+
+    # --- coroa: aro com frisos, 5 pontas largas, bolinhas, veludo e joias ---
+    z0 = topo - 0.16
+    esfera((0, 0.02, z0 + 0.3), (0.5, 0.5, 0.28), veludo, papel="Coroa")
+    cilindro((0, 0.02, z0 + 0.15), 0.6, 0.32, ouro, bevel=0.05, verts=40)
+    toro((0, 0.02, z0 - 0.01), 0.61, 0.055, ouro_esc)
+    toro((0, 0.02, z0 + 0.31), 0.61, 0.045, ouro_esc)
+    for i in range(5):
+        a = -math.pi / 2 + i / 5 * math.tau
+        x, y = 0.56 * math.cos(a), 0.02 + 0.56 * math.sin(a)
+        cone((x, y, z0 + 0.55), 0.2, 0.03, 0.5, ouro, rot=(-0.18 * math.sin(a), 0.18 * math.cos(a), 0), verts=12)
+        esfera((1.06 * x, 0.02 + 1.06 * (y - 0.02), z0 + 0.84), (0.085, 0.085, 0.085), "fff3b0", "Neon", sub=0, seg=12)
+    for i, cj in enumerate(["46d9ff", "ff2d6a", "62e08a", "ff2d6a", "46d9ff"]):
+        a = -math.pi / 2 + (i - 2) * 0.62
+        esc = 0.15 if i == 2 else 0.09
+        esfera((0.62 * math.cos(a), 0.02 + 0.62 * math.sin(a), z0 + 0.15), (esc, 0.06, esc * 1.15), cj, "Neon", rot=(0, 0, a + math.pi / 2), sub=0, seg=14)
+    esfera((0, 0.02, z0 + 0.6), (0.1, 0.1, 0.1), ouro)
+    cruz_z = z0 + 0.72
+    caixa((0, 0.02, cruz_z), (0.035, 0.035, 0.12), ouro, bevel=0.02)
+    caixa((0, 0.02, cruz_z + 0.03), (0.09, 0.035, 0.035), ouro, bevel=0.02)
+
+    # --- capa vermelha caindo até o chão, com forro dourado ---
+    capa_costas(zc + 0.42, 0.04, 0.97, 1.32, veludo)
+    capa_costas(0.1, 0.03, 1.33, 1.36, ouro)
+    # gola de arminho (branca com pintinhas pretas) só nas costas e nos ombros
+    for i in range(22):
+        t = i / 21
+        a = math.radians(-15 + 210 * t)
+        x, y = 0.98 * math.cos(a), 0.08 + 0.86 * math.sin(a)
+        esfera((x, y, zc + 0.42 - 0.06 * math.sin(t * math.pi)), (0.25, 0.22, 0.2), "ffffff", papel="Gola", sub=1, seg=14)
+        if i % 4 == 2:
+            esfera((x * 1.2, 0.08 + (y - 0.08) * 1.2, zc + 0.45), (0.04, 0.03, 0.07), ESCURO, sub=0, seg=8)
+
+    # --- cetro na mão direita: bastão com anéis, estrela e joia brilhante ---
+    hx, hy, hz = 1.1, -0.28, zc - 0.05
+    esfera((hx, hy, hz), (0.2, 0.2, 0.2), "7348d2")
+    cilindro((hx, hy, 1.05), 0.055, 1.9, ouro, verts=14, bevel=0.01)
+    for zz in (0.35, hz - 0.28, hz + 0.28, 1.75):
+        toro((hx, hy, zz), 0.075, 0.03, ouro_esc)
+    esfera((hx, hy, 2.1), (0.24, 0.24, 0.24), "46d9ff", "Neon")
+    toro((hx, hy, 2.1), 0.27, 0.045, ouro, rot=(math.pi / 2, 0, 0))
+    toro((hx, hy, 2.1), 0.27, 0.045, ouro, rot=(math.pi / 2, 0, math.pi / 2))
+    estrela4((hx, hy, 2.48), 0.22, "fff3a0")
+
 
 
 def bugigangacosmica():
@@ -638,7 +706,9 @@ else:
     bpy.ops.mesh.primitive_plane_add(size=80)
     bpy.context.object.data.materials.append(material("3a3270", "SmoothPlastic"))
     if SO:
-        bpy.ops.object.camera_add(location=(2.2, -6.5, 2.6))
+        import os
+
+        bpy.ops.object.camera_add(location=(-4.5, 4.8, 3.2) if os.environ.get("VISTA") == "costas" else (2.2, -6.5, 2.6))
         cam = bpy.context.object
         cam.rotation_euler = (Vector((0, 0, 1.3)) - cam.location).to_track_quat("-Z", "Y").to_euler()
         sc.render.resolution_x = sc.render.resolution_y = 900
