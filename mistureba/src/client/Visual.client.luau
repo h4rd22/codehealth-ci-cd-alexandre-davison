@@ -9,14 +9,15 @@ local RunService = game:GetService("RunService")
 local DISTANCIA = 80
 local INTERVALO = 1 / 12
 
-type Info = { corpo: BasePart?, partes: { { parte: BasePart, matiz: number } } }
+type Info = { corpo: BasePart?, partes: { { parte: BasePart, matiz: number } }, tentativas: number? }
 local arcoiris: { [Instance]: Info } = {}
 
 local function adicionar(modelo: Instance)
 	if not modelo:IsA("Model") then
 		return
 	end
-	local info: Info = { corpo = modelo.PrimaryPart, partes = {} }
+	local antes = arcoiris[modelo]
+	local info: Info = { corpo = modelo.PrimaryPart, partes = {}, tentativas = (antes and antes.tentativas or 0) + 1 }
 	for _, p in modelo:GetDescendants() do
 		local m = p:GetAttribute("Matiz")
 		if p:IsA("BasePart") and type(m) == "number" then
@@ -49,7 +50,8 @@ RunService.Heartbeat:Connect(function(dt)
 	local olho = camera.CFrame.Position
 	for _, info in arcoiris do
 		local corpo = info.corpo
-		if #info.partes == 0 and corpo and corpo.Parent then
+		-- LEVE: tenta de novo só algumas vezes (antes varria o modelo 12x por segundo para sempre)
+		if #info.partes == 0 and corpo and corpo.Parent and (info.tentativas or 0) < 30 then
 			adicionar(corpo.Parent) -- peças ainda chegando (streaming)
 			continue
 		end

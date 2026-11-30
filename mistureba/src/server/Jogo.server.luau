@@ -293,9 +293,20 @@ local function intervaloRoleta(perfil: Dados.Perfil?): number
 	return Config.Roleta.intervalo - Util.efeitoUpgrade(perfil and perfil.upgrades, "roleta")
 end
 
+type Extra = { texto: string, cor: Color3 }
+
 -- Misturedex: primeira vez com uma Mistureba dá um prêmio.
-local function descobrir(jogador: Player, perfil: Dados.Perfil, idCompleto: string)
+-- extras: quando o cartão "Você pegou" vai aparecer, os prêmios viram etiquetas nele
+-- (em vez de vários avisos de uma vez na tela).
+local function descobrir(jogador: Player, perfil: Dados.Perfil, idCompleto: string, extras: { Extra }?)
 	local id = Util.idBase(idCompleto)
+	local function avisar(texto: string, curto: string, cor: Color3)
+		if extras then
+			table.insert(extras, { texto = curto, cor = cor })
+		else
+			evAviso:FireClient(jogador, texto, cor)
+		end
+	end
 	-- coleção de mutações: a primeira de cada tipo dá prêmio
 	local mutId = Config.PorId[idCompleto] and Config.PorId[idCompleto].mutacao
 	if mutId and not perfil.mutacoes[mutId] then
@@ -303,9 +314,9 @@ local function descobrir(jogador: Player, perfil: Dados.Perfil, idCompleto: stri
 		local m = Config.MutacaoPorId[mutId]
 		local premioMut = math.floor(math.max(Config.PremioMutacaoMinimo, Config.PorId[idCompleto].renda * 300))
 		perfil.moedas += premioMut
-		evAviso:FireClient(
-			jogador,
+		avisar(
 			"Coleção de mutações: " .. m.nome .. " achada! +" .. Util.numero(premioMut) .. " moedas",
+			"1ª " .. m.nome .. "! +" .. Util.numero(premioMut),
 			m.cor
 		)
 	end
@@ -314,13 +325,13 @@ local function descobrir(jogador: Player, perfil: Dados.Perfil, idCompleto: stri
 		perfil.brilhantes[idCompleto] = true
 		local n = contarBrilhantes(perfil)
 		local _, proximo = Util.bonusBrilhantes(n)
-		evAviso:FireClient(
-			jogador,
+		avisar(
 			"Coleção Brilhante: "
 				.. Config.PorId[idCompleto].nome
 				.. "! ("
 				.. n
 				.. (if proximo then "/" .. proximo.achadas .. " para o próximo bônus)" else ")"),
+			"Brilhante " .. n .. (if proximo then "/" .. proximo.achadas else ""),
 			Config.MutacaoPorId[mutId].cor
 		)
 		for _, marco in Config.MarcosBrilhantes do
@@ -345,11 +356,13 @@ local function descobrir(jogador: Player, perfil: Dados.Perfil, idCompleto: stri
 	Insignias.conferir(jogador, perfil)
 	local premio = Config.PorId[id].renda * Config.PremioDescobertaSegundos
 	perfil.moedas += premio
-	evAviso:FireClient(
-		jogador,
-		"NOVA na Misturedex: " .. Config.PorId[id].nome .. "! +" .. Util.numero(premio) .. " moedas",
-		Color3.fromRGB(120, 255, 220)
-	)
+	-- a etiqueta NOVA vem primeiro no cartão
+	local textoNova = "NOVA na Misturedex: " .. Config.PorId[id].nome .. "! +" .. Util.numero(premio) .. " moedas"
+	if extras then
+		table.insert(extras, 1, { texto = "NOVA! +" .. Util.numero(premio), cor = Color3.fromRGB(120, 255, 220) })
+	else
+		evAviso:FireClient(jogador, textoNova, Color3.fromRGB(120, 255, 220))
+	end
 	local achadas = contarDescobertas(perfil)
 	for _, marco in Config.MarcosDex do
 		if marco.achadas == achadas then
@@ -527,7 +540,8 @@ local function darCriatura(jogador: Player, id: string, mostrar: boolean): boole
 	if not perfil then
 		return false
 	end
-	descobrir(jogador, perfil, id)
+	local extras: { Extra }? = if mostrar then {} else nil
+	descobrir(jogador, perfil, id, extras)
 	local vaga = vagaLivre(jogador, perfil)
 	if vaga then
 		perfil.criaturas[vaga] = id
@@ -540,8 +554,20 @@ local function darCriatura(jogador: Player, id: string, mostrar: boolean): boole
 		)
 	end
 	desenharBase(jogador)
+	local mutDef = Config.PorId[id].mutacao and Config.MutacaoPorId[Config.PorId[id].mutacao :: string]
+	if mutDef then
+		if extras then
+			table.insert(extras, { texto = "Rende " .. mutDef.multiplicador .. "x", cor = mutDef.cor })
+		else
+			aviso(
+				jogador,
+				"MUTAÇÃO " .. string.upper(mutDef.nome) .. "! Rende " .. mutDef.multiplicador .. "x mais!",
+				mutDef.cor
+			)
+		end
+	end
 	if mostrar then
-		evChocou:FireClient(jogador, id)
+		evChocou:FireClient(jogador, id, extras)
 	end
 	-- Mistureba Procurada da hora: prêmio uma vez por hora
 	local procurada, horaProcurada = Util.procurada(agora())
@@ -565,11 +591,6 @@ local function darCriatura(jogador: Player, id: string, mostrar: boolean): boole
 		)
 	end
 	local raridade = Config.PorId[id].raridade
-	local mut = Config.PorId[id].mutacao
-	if mut then
-		local m = Config.MutacaoPorId[mut]
-		aviso(jogador, "MUTAÇÃO " .. string.upper(m.nome) .. "! Rende " .. m.multiplicador .. "x mais!", m.cor)
-	end
 	-- anúncio para o servidor: só Lendária para cima (cada jogador escolhe o que esconder)
 	local ordemRaridade = table.find(Config.OrdemRaridades, raridade) or 1
 	if ordemRaridade >= (table.find(Config.OrdemRaridades, "lendario") or 4) then
@@ -1430,7 +1451,13 @@ end)
 
 -- Funde as Misturebas de duas vagas (o resultado fica na vagaA).
 -- Devolve o id que nasceu e a mutação herdada, ou nil e o motivo.
-local function fundirPar(jogador: Player, perfil: Dados.Perfil, vagaA: string, vagaB: string): (string?, string?)
+local function fundirPar(
+	jogador: Player,
+	perfil: Dados.Perfil,
+	vagaA: string,
+	vagaB: string,
+	extras: { Extra }?
+): (string?, string?)
 	local idA, idB = perfil.criaturas[vagaA], perfil.criaturas[vagaB]
 	if not idA or not idB or vagaA == vagaB then
 		return nil, "Escolha 2 Misturebas."
@@ -1491,7 +1518,7 @@ local function fundirPar(jogador: Player, perfil: Dados.Perfil, vagaA: string, v
 	perfil.criaturas[vagaA] = resultado
 	perfil.trancadas[vagaA] = nil
 	perfil.trancadas[vagaB] = nil
-	descobrir(jogador, perfil, resultado :: string)
+	descobrir(jogador, perfil, resultado :: string, extras)
 	perfil.estatisticas.fusoes += 1
 	progredir(jogador, "fusoes", 1)
 	Insignias.dar(jogador, "fusao")
@@ -1522,7 +1549,8 @@ evFundir.OnServerEvent:Connect(function(jogador, vagaA, vagaB)
 	if type(vagaA) ~= "string" or type(vagaB) ~= "string" then
 		return
 	end
-	local resultado, herdadaOuErro = fundirPar(jogador, perfil, vagaA, vagaB)
+	local extras: { Extra } = {}
+	local resultado, herdadaOuErro = fundirPar(jogador, perfil, vagaA, vagaB, extras)
 	if not resultado then
 		if herdadaOuErro then
 			aviso(jogador, herdadaOuErro)
@@ -1531,11 +1559,11 @@ evFundir.OnServerEvent:Connect(function(jogador, vagaA, vagaB)
 	end
 	arrumarGuardadas(jogador, perfil)
 	desenharBase(jogador)
-	evChocou:FireClient(jogador, resultado)
 	if herdadaOuErro then
 		local m = Config.MutacaoPorId[herdadaOuErro]
-		aviso(jogador, "A mutação " .. m.nome .. " passou na fusão!", m.cor)
+		table.insert(extras, { texto = m.nome .. " passou!", cor = m.cor })
 	end
+	evChocou:FireClient(jogador, resultado, extras)
 	anunciarFusao(jogador, resultado)
 end)
 

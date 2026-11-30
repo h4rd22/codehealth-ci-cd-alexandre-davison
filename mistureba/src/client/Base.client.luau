@@ -98,46 +98,129 @@ local function nascer(modelo: Model)
 	end
 end
 
-local function ajustar()
-	for _, obj in mapa:GetDescendants() do
-		if obj:IsA("ProximityPrompt") then
-			local dono = obj:GetAttribute("Dono")
-			if obj.Name == "Roubar" then
-				obj.Enabled = dono ~= jogador.UserId
-			elseif obj.Name == "Cadeado" then
-				obj.Enabled = dono == jogador.UserId
-			end
-		elseif obj:IsA("BasePart") and obj.Name == "Porta" then
-			if obj:GetAttribute("Dono") == jogador.UserId then
+-- LEVE: antes o jogo varria o mapa inteiro (milhares de peças) 2,5 vezes por segundo.
+-- Agora cada coisa é tratada uma vez quando aparece, e de novo só quando o dono muda.
+local function ajustarPrompt(obj: ProximityPrompt)
+	local dono = obj:GetAttribute("Dono")
+	if obj.Name == "Roubar" then
+		obj.Enabled = dono ~= jogador.UserId
+	elseif obj.Name == "Cadeado" then
+		obj.Enabled = dono == jogador.UserId
+	end
+end
+
+local function ajustarPorta(obj: BasePart)
+	if obj:GetAttribute("Dono") == jogador.UserId then
+		obj.CanCollide = false
+		obj.LocalTransparencyModifier = 0.5
+	else
+		obj.LocalTransparencyModifier = 0
+	end
+end
+
+-- efeitos (partículas e luzes) de cada Mistureba, para desligar as que estão longe
+type Efeitos = { lista: { { obj: Instance, ligado: boolean } }, ativos: boolean }
+local efeitos: { [Model]: Efeitos } = setmetatable({}, { __mode = "k" }) :: any
+
+local function registrarModelo(obj: Model)
+	if animadas[obj] then
+		return
+	end
+	local olhos = {}
+	local lista = {}
+	for _, p in obj:GetDescendants() do
+		if
+			p:IsA("SpecialMesh")
+			and p.Parent
+			and (p.Parent.Name == "Olho" or p.Parent.Name == "Pupila" or p.Parent.Name == "BrilhoOlho")
+		then
+			table.insert(olhos, p)
+		elseif p:IsA("ParticleEmitter") or p:IsA("Light") or p:IsA("Beam") then
+			table.insert(lista, { obj = p, ligado = (p :: any).Enabled })
+		end
+	end
+	local corpo = obj.PrimaryPart
+	animadas[obj] = {
+		origem = obj:GetPivot(),
+		fase = math.random() * math.pi * 2,
+		olhos = olhos,
+		malha = corpo and corpo:FindFirstChildOfClass("SpecialMesh") or nil,
+		proximoPulo = os.clock() + math.random() * 4,
+	}
+	efeitos[obj] = { lista = lista, ativos = true }
+	if not primeiraVarredura then
+		task.spawn(nascer, obj)
+	end
+end
+
+local function tratar(obj: Instance)
+	if obj:IsA("ProximityPrompt") then
+		ajustarPrompt(obj)
+		obj:GetAttributeChangedSignal("Dono"):Connect(function()
+			ajustarPrompt(obj)
+		end)
+	elseif obj:IsA("BasePart") and obj.Name == "Porta" then
+		ajustarPorta(obj)
+		obj:GetAttributeChangedSignal("Dono"):Connect(function()
+			ajustarPorta(obj)
+		end)
+		-- o servidor liga e desliga a porta com o cadeado: o dono continua passando
+		obj:GetPropertyChangedSignal("CanCollide"):Connect(function()
+			if obj.CanCollide and obj:GetAttribute("Dono") == jogador.UserId then
 				obj.CanCollide = false
-				obj.LocalTransparencyModifier = 0.5
 			end
-		elseif obj:IsA("Model") and obj:GetAttribute("Criatura") and not animadas[obj] then
-			local olhos = {}
-			for _, p in obj:GetDescendants() do
-				if
-					p:IsA("SpecialMesh")
-					and p.Parent
-					and (p.Parent.Name == "Olho" or p.Parent.Name == "Pupila" or p.Parent.Name == "BrilhoOlho")
-				then
-					table.insert(olhos, p)
+		end)
+	elseif obj:IsA("Model") and obj:GetAttribute("Criatura") then
+		-- espera as peças chegarem antes de olhar dentro
+		task.defer(function()
+			if obj.Parent then
+				registrarModelo(obj)
+			end
+		end)
+	end
+end
+
+for _, obj in mapa:GetDescendants() do
+	tratar(obj)
+end
+task.defer(function()
+	primeiraVarredura = false
+end)
+mapa.DescendantAdded:Connect(tratar)
+
+-- Partículas e luzes só ligadas nas Misturebas perto de você (pesa muito menos no celular).
+-- No modo leve a distância é menor.
+local modoLeve = false
+local LONGE, LONGE_LEVE = 110, 55
+local function atualizarEfeitos()
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local olho = camera.CFrame.Position
+	local limite = if modoLeve then LONGE_LEVE else LONGE
+	for modelo, info in efeitos do
+		local corpo = modelo.PrimaryPart
+		if not corpo or not modelo.Parent then
+			continue
+		end
+		local perto = (corpo.Position - olho).Magnitude < limite
+		if perto ~= info.ativos then
+			info.ativos = perto
+			for _, e in info.lista do
+				if e.obj.Parent then
+					(e.obj :: any).Enabled = perto and e.ligado
 				end
-			end
-			local corpo = obj.PrimaryPart
-			animadas[obj] = {
-				origem = obj:GetPivot(),
-				fase = math.random() * math.pi * 2,
-				olhos = olhos,
-				malha = corpo and corpo:FindFirstChildOfClass("SpecialMesh") or nil,
-				proximoPulo = os.clock() + math.random() * 4,
-			}
-			if not primeiraVarredura then
-				task.spawn(nascer, obj)
 			end
 		end
 	end
-	primeiraVarredura = false
 end
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		atualizarEfeitos()
+	end
+end)
 
 -- piscadinha: de vez em quando cada Mistureba fecha os olhos rapidinho
 task.spawn(function()
@@ -245,6 +328,7 @@ local rendaAtual = 0
 local estadoRemoto = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Estado") :: RemoteEvent
 estadoRemoto.OnClientEvent:Connect(function(estado: any)
 	if type(estado) == "table" then
+		modoLeve = type(estado.ajustes) == "table" and estado.ajustes.leve == true
 		minhaBase = estado.baseIndice
 		rendaAtual = tonumber(estado.renda) or 0
 	end
@@ -299,8 +383,3 @@ task.spawn(function()
 		numeroSubindo()
 	end
 end)
-
-while true do
-	ajustar()
-	task.wait(0.4)
-end

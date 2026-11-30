@@ -1684,38 +1684,142 @@ ev("Anuncio").OnClientEvent:Connect(function(texto: string, cor: Color3, tipo: s
 end)
 
 ------------------------------------------------------------------------
--- Cartão "Você ganhou!"
+-- Cartão "Você pegou!" — limpo, no estilo dos jogos de pet de sucesso:
+-- a Mistureba em 3D balançando, um selo com a raridade, o nome grande e UMA linha
+-- com renda e chance. Os prêmios extras (nova na Misturedex, mutação...) viram
+-- etiquetinhas no próprio cartão em vez de vários avisos espalhados pela tela.
+-- Toque no cartão para fechar.
 ------------------------------------------------------------------------
-local cartaoGanhou = Instance.new("Frame")
+local Modelos = require(ReplicatedStorage.Shared:WaitForChild("Modelos"))
+local RunService = game:GetService("RunService")
+
+local LARGURA_GANHOU = 320
+local cartaoGanhou = Instance.new("TextButton")
+cartaoGanhou.Text = ""
+cartaoGanhou.AutoButtonColor = false
 cartaoGanhou.AnchorPoint = Vector2.new(0.5, 0.5)
 cartaoGanhou.Position = UDim2.fromScale(0.5, 0.45)
-cartaoGanhou.Size = UDim2.fromOffset(420, 268)
+cartaoGanhou.Size = UDim2.fromOffset(LARGURA_GANHOU, 306)
 cartaoGanhou.BackgroundColor3 = COR_FUNDO
+cartaoGanhou.BackgroundTransparency = 0.05
 cartaoGanhou.Visible = false
-cantos(cartaoGanhou, 20)
+cartaoGanhou.ZIndex = 2
+cantos(cartaoGanhou, 26)
 local bordaGanhou = Instance.new("UIStroke")
-bordaGanhou.Thickness = 5
+bordaGanhou.Thickness = 4
+bordaGanhou.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 bordaGanhou.Parent = cartaoGanhou
+local fundoGanhou = Instance.new("UIGradient")
+fundoGanhou.Rotation = 90
+fundoGanhou.Parent = cartaoGanhou
+local escalaGanhou = Instance.new("UIScale")
+escalaGanhou.Parent = cartaoGanhou
 cartaoGanhou.Parent = tela
-rotulo(cartaoGanhou, { Size = UDim2.new(1, -20, 0, 34), Position = UDim2.fromOffset(10, 10), Text = "VOCÊ GANHOU!" })
-local ganhouNome = rotulo(cartaoGanhou, { Size = UDim2.new(1, -20, 0, 52), Position = UDim2.fromOffset(10, 48) })
-local ganhouRaridade = rotulo(cartaoGanhou, { Size = UDim2.new(1, -20, 0, 30), Position = UDim2.fromOffset(10, 102) })
-local ganhouDescricao = rotulo(cartaoGanhou, {
-	Size = UDim2.new(1, -30, 0, 54),
-	Position = UDim2.fromOffset(15, 136),
-	TextWrapped = true,
-	TextColor3 = Color3.fromRGB(210, 210, 235),
-})
-local ganhouRenda = rotulo(
-	cartaoGanhou,
-	{ Size = UDim2.new(1, -20, 0, 28), Position = UDim2.fromOffset(10, 194), TextColor3 = COR_VERDE }
-)
-local ganhouChance =
-	rotulo(cartaoGanhou, { Size = UDim2.new(1, -20, 0, 34), Position = UDim2.fromOffset(10, 226), Text = "" })
-local idGanhou = 0
 
--- Efeitos de chocar: som que sobe de tom, flash, raios girando e confete.
--- Quanto mais rara, mais festa.
+-- brilho redondo atrás do bicho
+local haloGanhou = Instance.new("Frame")
+haloGanhou.AnchorPoint = Vector2.new(0.5, 0.5)
+haloGanhou.Position = UDim2.new(0.5, 0, 0, 128)
+haloGanhou.Size = UDim2.fromOffset(190, 190)
+haloGanhou.BackgroundTransparency = 0.78
+haloGanhou.BorderSizePixel = 0
+haloGanhou.ZIndex = 2
+cantos(haloGanhou, 95)
+haloGanhou.Parent = cartaoGanhou
+
+local vpGanhou = Instance.new("ViewportFrame")
+vpGanhou.AnchorPoint = Vector2.new(0.5, 0.5)
+vpGanhou.Position = UDim2.new(0.5, 0, 0, 128)
+vpGanhou.Size = UDim2.fromOffset(240, 200)
+vpGanhou.BackgroundTransparency = 1
+vpGanhou.Ambient = Color3.fromRGB(190, 190, 205)
+vpGanhou.LightColor = Color3.new(1, 1, 1)
+vpGanhou.LightDirection = Vector3.new(-1, -1.5, -1)
+vpGanhou.ZIndex = 3
+vpGanhou.Parent = cartaoGanhou
+local camGanhou = Instance.new("Camera")
+camGanhou.FieldOfView = 40
+camGanhou.Parent = vpGanhou
+vpGanhou.CurrentCamera = camGanhou
+
+-- selo com a raridade, meio para fora do cartão
+local seloGanhou = Instance.new("Frame")
+seloGanhou.AnchorPoint = Vector2.new(0.5, 0.5)
+seloGanhou.Position = UDim2.fromScale(0.5, 0)
+seloGanhou.Size = UDim2.fromOffset(200, 36)
+seloGanhou.ZIndex = 4
+cantos(seloGanhou, 18)
+borda(seloGanhou, Color3.new(1, 1, 1), 2)
+seloGanhou.Parent = cartaoGanhou
+local seloTexto = rotulo(seloGanhou, {
+	Size = UDim2.new(1, -20, 1, -8),
+	Position = UDim2.fromOffset(10, 4),
+	Text = "",
+	TextStrokeTransparency = 0.5,
+	ZIndex = 5,
+})
+
+local ganhouNome = rotulo(cartaoGanhou, {
+	Size = UDim2.new(1, -28, 0, 42),
+	Position = UDim2.fromOffset(14, 230),
+	Text = "",
+	TextStrokeTransparency = 0.2,
+	ZIndex = 4,
+})
+local ganhouInfo = rotulo(cartaoGanhou, {
+	Size = UDim2.new(1, -40, 0, 24),
+	Position = UDim2.fromOffset(20, 274),
+	Text = "",
+	RichText = true,
+	TextStrokeTransparency = 0.5,
+	ZIndex = 4,
+})
+local chipsGanhou = Instance.new("Frame")
+chipsGanhou.BackgroundTransparency = 1
+chipsGanhou.Size = UDim2.new(1, -20, 0, 26)
+chipsGanhou.Position = UDim2.fromOffset(10, 304)
+chipsGanhou.ZIndex = 4
+chipsGanhou.Parent = cartaoGanhou
+local listaChips = Instance.new("UIListLayout")
+listaChips.FillDirection = Enum.FillDirection.Horizontal
+listaChips.HorizontalAlignment = Enum.HorizontalAlignment.Center
+listaChips.Padding = UDim.new(0, 6)
+listaChips.SortOrder = Enum.SortOrder.LayoutOrder
+listaChips.Parent = chipsGanhou
+
+local idGanhou = 0
+local giroGanhou: RBXScriptConnection? = nil
+local modeloGanhou: Model? = nil
+local mostradoEm, nivelMostrado = 0, 0
+
+local function limparModeloGanhou()
+	if giroGanhou then
+		giroGanhou:Disconnect()
+		giroGanhou = nil
+	end
+	if modeloGanhou then
+		modeloGanhou:Destroy()
+		modeloGanhou = nil
+	end
+end
+
+local function fecharGanhou()
+	idGanhou += 1
+	local meu = idGanhou
+	TweenService
+		:Create(escalaGanhou, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.4 })
+		:Play()
+	task.delay(0.18, function()
+		if meu == idGanhou then
+			cartaoGanhou.Visible = false
+			limparModeloGanhou()
+		end
+	end)
+end
+cartaoGanhou.Activated:Connect(fecharGanhou)
+
+-- Efeitos de chocar: som que sobe de tom, raios girando e confete.
+-- Só das Épicas para cima tem festa; as comuns aparecem e somem sem barulho visual.
 local function tocar(tom: number, volume: number)
 	if estado and estado.ajustes and estado.ajustes.som == false then
 		return
@@ -1758,50 +1862,38 @@ camadaFesta.ZIndex = 0
 camadaFesta.Parent = tela
 
 local function festa(nivel: number, cor: Color3)
-	-- modo leve (celular fraco): sem flash nem raios
-	if estado and estado.ajustes and estado.ajustes.leve then
-		nivel = math.min(nivel, 2)
-	end
+	local leve = estado and estado.ajustes and estado.ajustes.leve
 	-- som: uma nota por nível, subindo
 	task.spawn(function()
-		for i = 1, math.min(nivel + 1, 7) do
-			tocar(0.8 + i * 0.18, 0.35 + nivel * 0.05)
-			task.wait(0.09)
+		for i = 1, math.min(nivel, 5) do
+			tocar(0.8 + i * 0.18, 0.3 + nivel * 0.04)
+			task.wait(0.08)
 		end
 	end)
-	tocarId(SOM_BRILHO, 0.3 + nivel * 0.08)
+	tocarId(SOM_BRILHO, 0.25 + nivel * 0.07)
 	if nivel >= 4 then
-		tocarId(SOM_VITORIA, 0.5)
+		tocarId(SOM_VITORIA, 0.45)
+	end
+	if leve or nivel < 3 then
+		return
 	end
 	local centro = cartaoGanhou.Position
-	-- flash da cor da raridade
-	if nivel >= 3 then
-		local flash = Instance.new("Frame")
-		flash.Size = UDim2.fromScale(1, 1)
-		flash.BackgroundColor3 = cor
-		flash.BackgroundTransparency = 0.35
-		flash.Parent = camadaFesta
-		TweenService:Create(flash, TweenInfo.new(0.6), { BackgroundTransparency = 1 }):Play()
-		task.delay(0.7, function()
-			flash:Destroy()
-		end)
-	end
-	-- raios girando atrás do cartão
-	if nivel >= 3 then
+	-- raios girando atrás do cartão (Lendária para cima)
+	if nivel >= 4 then
 		local raios = Instance.new("Frame")
 		raios.AnchorPoint = Vector2.new(0.5, 0.5)
 		raios.Position = centro
 		raios.Size = UDim2.fromOffset(10, 10)
 		raios.BackgroundTransparency = 1
 		raios.Parent = camadaFesta
-		for i = 1, 8 do
+		for i = 1, 6 do
 			local r = Instance.new("Frame")
 			r.AnchorPoint = Vector2.new(0.5, 0.5)
 			r.Position = UDim2.fromScale(0.5, 0.5)
-			r.Size = UDim2.fromOffset(1100, 46)
-			r.Rotation = i * 22.5
+			r.Size = UDim2.fromOffset(900, 40)
+			r.Rotation = i * 30
 			r.BackgroundColor3 = cor
-			r.BackgroundTransparency = 0.6
+			r.BackgroundTransparency = 0.7
 			r.BorderSizePixel = 0
 			local g = Instance.new("UIGradient")
 			g.Transparency = NumberSequence.new({
@@ -1812,29 +1904,28 @@ local function festa(nivel: number, cor: Color3)
 			g.Parent = r
 			r.Parent = raios
 		end
-		local duracao = 2.5 + nivel * 0.4
-		TweenService:Create(raios, TweenInfo.new(duracao, Enum.EasingStyle.Linear), { Rotation = 120 }):Play()
+		local duracao = 2.4 + nivel * 0.3
+		TweenService:Create(raios, TweenInfo.new(duracao, Enum.EasingStyle.Linear), { Rotation = 90 }):Play()
 		task.delay(duracao, function()
 			raios:Destroy()
 		end)
 	end
-	-- confete
-	local cores =
-		{ cor, COR_AMARELO, Color3.fromRGB(255, 120, 200), Color3.fromRGB(120, 220, 255), Color3.new(1, 1, 1) }
-	for _ = 1, 6 + nivel * 6 do
+	-- confete (Épica para cima)
+	local cores = { cor, COR_AMARELO, Color3.new(1, 1, 1) }
+	for _ = 1, 4 + nivel * 3 do
 		local p = Instance.new("Frame")
 		p.AnchorPoint = Vector2.new(0.5, 0.5)
 		p.Position = centro
-		local lado = math.random(8, 16)
+		local lado = math.random(8, 14)
 		p.Size = UDim2.fromOffset(lado, lado * 0.6)
 		p.Rotation = math.random(0, 360)
 		p.BackgroundColor3 = cores[math.random(1, #cores)]
 		p.BorderSizePixel = 0
 		p.Parent = camadaFesta
 		local angulo = math.random() * math.pi * 2
-		local dist = math.random(180, 300 + nivel * 60)
-		local destino = centro + UDim2.fromOffset(math.cos(angulo) * dist, math.sin(angulo) * dist + 120)
-		local t = 0.9 + math.random() * 0.8
+		local dist = math.random(200, 280 + nivel * 40)
+		local destino = centro + UDim2.fromOffset(math.cos(angulo) * dist, math.sin(angulo) * dist + 100)
+		local t = 0.9 + math.random() * 0.6
 		TweenService:Create(p, TweenInfo.new(t, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			Position = destino,
 			Rotation = p.Rotation + math.random(-360, 360),
@@ -1845,53 +1936,136 @@ local function festa(nivel: number, cor: Color3)
 		end)
 	end
 end
-ev("Chocou").OnClientEvent:Connect(function(id: string)
+
+local function chip(texto: string, cor: Color3, ordem: number)
+	local c = rotulo(chipsGanhou, {
+		Size = UDim2.fromOffset(0, 24),
+		AutomaticSize = Enum.AutomaticSize.X,
+		TextScaled = false,
+		TextSize = 15,
+		Text = texto,
+		TextColor3 = Color3.new(1, 1, 1),
+		TextStrokeTransparency = 0.5,
+		BackgroundTransparency = 0,
+		BackgroundColor3 = cor:Lerp(Color3.new(0, 0, 0), 0.45),
+		LayoutOrder = ordem,
+		ZIndex = 5,
+	})
+	cantos(c, 12)
+	borda(c, cor, 2)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 10)
+	pad.PaddingRight = UDim.new(0, 10)
+	pad.Parent = c
+end
+
+local function mostrarGanhou(id: string, extras: any)
 	local def = Config.PorId[id]
 	if not def then
 		return
 	end
 	local info = Config.Raridades[def.raridade]
+	local mut = def.mutacao and Config.MutacaoPorId[def.mutacao]
+	local nivel = (table.find(Config.OrdemRaridades, def.raridade) or 1) + (if mut then 1 else 0)
+	-- várias de uma vez (fundir tudo, presentes): não troca uma rara por uma comum na sua cara
+	if cartaoGanhou.Visible and os.clock() - mostradoEm < 1 and nivel < nivelMostrado then
+		return
+	end
+	mostradoEm, nivelMostrado = os.clock(), nivel
 	idGanhou += 1
 	local meu = idGanhou
+	local cor = if mut then mut.cor else info.cor
+
+	seloGanhou.BackgroundColor3 = info.cor:Lerp(Color3.new(0, 0, 0), 0.15)
+	seloTexto.Text = if mut then string.upper(info.nome .. " · " .. mut.nome) else string.upper(info.nome)
 	ganhouNome.Text = def.nome
-	local mut = def.mutacao and Config.MutacaoPorId[def.mutacao]
-	ganhouRaridade.Text = if mut then info.nome .. " · MUTAÇÃO " .. string.upper(mut.nome) else info.nome
-	ganhouRaridade.TextColor3 = if mut then mut.cor else info.cor
-	ganhouDescricao.Text = def.descricao
-	ganhouRenda.Text = "+" .. Util.numero(def.renda) .. " moedas por segundo"
-	ganhouChance.Text = Util.textoUmEm(id) .. "!"
-	ganhouChance.TextColor3 = Util.corUmEm(id)
-	-- a chance "conta" de 1 até o valor real, para dar aquele suspense
-	local alvoChance = Util.umEm(id)
-	if alvoChance and alvoChance >= 100 then
-		task.spawn(function()
-			local passos = 18
-			for k = 1, passos do
-				if meu ~= idGanhou then
-					return
-				end
-				local v = math.floor(alvoChance ^ (k / passos))
-				ganhouChance.Text = "1 em " .. Util.numero(v) .. (if k == passos then "!" else "")
-				task.wait(0.04)
+	ganhouInfo.Text = string.format(
+		'<font color="#%s">+%s/s</font>     <font color="#%s">%s</font>',
+		COR_VERDE:ToHex(),
+		Util.numero(def.renda),
+		Util.corUmEm(id):ToHex(),
+		Util.textoUmEm(id)
+	)
+	bordaGanhou.Color = cor
+	haloGanhou.BackgroundColor3 = cor
+	fundoGanhou.Color = ColorSequence.new(COR_FUNDO:Lerp(cor, 0.22), COR_FUNDO)
+
+	-- etiquetas de prêmio (no máximo 3)
+	for _, c in chipsGanhou:GetChildren() do
+		if c:IsA("TextLabel") then
+			c:Destroy()
+		end
+	end
+	local n = 0
+	if type(extras) == "table" then
+		for _, extra in extras do
+			if n < 3 and type(extra) == "table" and type(extra.texto) == "string" and typeof(extra.cor) == "Color3" then
+				n += 1
+				chip(extra.texto, extra.cor, n)
 			end
-			local pulo = ganhouChance:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
-			pulo.Parent = ganhouChance
-			pulo.Scale = 1.5
-			TweenService:Create(pulo, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		end
+	end
+	chipsGanhou.Visible = n > 0
+	cartaoGanhou.Size = UDim2.fromOffset(LARGURA_GANHOU, if n > 0 then 340 else 308)
+
+	-- a Mistureba em 3D, balançando de um lado para o outro
+	limparModeloGanhou()
+	local ok, modelo = pcall(Modelos.modelo, id)
+	if ok and modelo then
+		for _, d in modelo:GetDescendants() do
+			if d:IsA("BillboardGui") or d:IsA("ParticleEmitter") or d:IsA("Light") or d:IsA("Sound") then
+				d:Destroy()
+			end
+		end
+		modelo:PivotTo(CFrame.new())
+		modelo.Parent = vpGanhou
+		modeloGanhou = modelo
+		local caixaCf, caixa = modelo:GetBoundingBox()
+		local centro = caixaCf.Position
+		local raio = caixa.Magnitude / 2
+		local distancia = raio / math.tan(math.rad(20)) * 0.78
+		local inicio = os.clock()
+		giroGanhou = RunService.RenderStepped:Connect(function()
+			local t = os.clock() - inicio
+			local chegada = 1 - (1 - math.min(t / 0.4, 1)) ^ 3
+			local ang = math.pi + math.sin(t * 1.3) * 0.65
+			local d = distancia * (1.6 - 0.6 * chegada)
+			camGanhou.CFrame =
+				CFrame.lookAt(centro + Vector3.new(math.sin(ang) * d, raio * 0.3, math.cos(ang) * d), centro)
 		end)
 	end
-	bordaGanhou.Color = info.cor
+
 	cartaoGanhou.Visible = true
-	local escala = cartaoGanhou:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
-	escala.Parent = cartaoGanhou
-	escala.Scale = 0.3
-	TweenService:Create(escala, TweenInfo.new(0.45, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-	local nivel = (table.find(Config.OrdemRaridades, def.raridade) or 1) + (if mut then 1 else 0)
-	festa(nivel, if mut then mut.cor else info.cor)
-	task.delay(3 + nivel * 0.4, function()
+	escalaGanhou.Scale = 0.4
+	TweenService:Create(escalaGanhou, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	festa(nivel, cor)
+	task.delay(2.2 + nivel * 0.35, function()
 		if meu == idGanhou then
-			cartaoGanhou.Visible = false
+			fecharGanhou()
 		end
+	end)
+end
+
+ev("Chocou").OnClientEvent:Connect(function(id: any, extras: any)
+	if type(id) ~= "string" then
+		return
+	end
+	local def = Config.PorId[id]
+	if not def then
+		return
+	end
+	local nivelBase = table.find(Config.OrdemRaridades, def.raridade) or 1
+	task.spawn(function()
+		-- Lendária+ tem a revelação em tela cheia (Visual.client): o cartão vem depois dela
+		if nivelBase >= 4 then
+			task.wait(0.3)
+			local telas = jogador:WaitForChild("PlayerGui")
+			local limite = os.clock() + 12
+			while telas:FindFirstChild("Revelacao") and os.clock() < limite do
+				task.wait(0.1)
+			end
+		end
+		mostrarGanhou(id, extras)
 	end)
 end)
 
