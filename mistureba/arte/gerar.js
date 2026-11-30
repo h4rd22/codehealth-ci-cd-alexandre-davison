@@ -297,19 +297,84 @@ imgs.insignia_colecionador = [512, 512, insignia('#3fc9a8', '#6fdcc0', `
   ${texto(256, 368, 64, '20', '#fff36b')}
   ${sparkle(86, 260, 2)}${sparkle(426, 260, 2)}`, 'COLECIONADOR', '#fff')];
 
+// ---------- ícones da HUD: folha 1024x1024 com fundo transparente, grade 4x4 de 256 ----------
+// ordem (linha a linha): ovos, fusao, base, loja / dex, missoes, trocar, melhorar /
+// roleta, moeda, bolha, cadeado / soltar, ajustes, presente, coroa
+const S = OUT_STROKE;
+const iconesHud = [
+  // ovos
+  () => `${egg(-26, 6, 1.25, '#fff6a8', '#ffb300', '#fff', -12)}${egg(36, 20, 1.05, '#ffe0f0', '#ff6fb0', '#fff', 14)}`,
+  // fusao: frasco borbulhando
+  () => `<g stroke="${S}" stroke-width="9" stroke-linejoin="round"><path d="M-26,-80 L26,-80 L26,-30 L72,52 C82,72 70,90 48,90 L-48,90 C-70,90 -82,72 -72,52 L-26,-30Z" fill="#eadcff"/>
+    <path d="M-50,22 L50,22 L72,58 C78,72 70,84 52,84 L-52,84 C-70,84 -78,72 -72,58Z" fill="#b07bff" stroke="none"/>
+    <path d="M-26,-80 L26,-80 L26,-30 L72,52 C82,72 70,90 48,90 L-48,90 C-70,90 -82,72 -72,52 L-26,-30Z" fill="none"/>
+    <rect x="-34" y="-96" width="68" height="22" rx="8" fill="#ff8fc7"/></g>
+    <circle cx="-16" cy="50" r="10" fill="#fff" opacity=".8"/><circle cx="20" cy="40" r="7" fill="#fff" opacity=".8"/><circle cx="4" cy="-50" r="9" fill="#b07bff" stroke="${S}" stroke-width="5"/><circle cx="-12" cy="-104" r="7" fill="#b07bff" stroke="${S}" stroke-width="4"/>
+    ${sparkle(62, -40, 1.6, '#fff36b')}`,
+  // base: casinha
+  () => `<g stroke="${S}" stroke-width="9" stroke-linejoin="round"><path d="M-92,-6 L0,-90 L92,-6Z" fill="#ff6b8a"/><rect x="-72" y="-10" width="144" height="98" fill="#fff4d6"/>
+    <rect x="-20" y="30" width="40" height="58" rx="6" fill="#b0763e"/><rect x="-60" y="10" width="30" height="28" rx="5" fill="#9fe3ff"/><rect x="30" y="10" width="30" height="28" rx="5" fill="#9fe3ff"/></g>`,
+  // loja: sacola com moeda
+  () => `<g stroke="${S}" stroke-width="9" stroke-linejoin="round"><path d="M-36,-40 C-36,-100 36,-100 36,-40" fill="none" stroke-width="12"/>
+    <path d="M-76,-44 L76,-44 L66,86 L-66,86Z" fill="#57d36b"/><path d="M-76,-44 L76,-44 L74,-14 L-74,-14Z" fill="#86e692"/></g>
+    ${moeda(0, 36, 1.3)}`,
+  // dex: livro com bichinho
+  () => `<g stroke="${S}" stroke-width="9" stroke-linejoin="round"><path d="M0,-66 C-30,-84 -70,-84 -92,-72 L-92,78 C-70,66 -30,66 0,84 C30,66 70,66 92,78 L92,-72 C70,-84 30,-84 0,-66Z" fill="#4fe3d0"/>
+    <path d="M0,-66 L0,84" fill="none"/><path d="M-80,-60 C-56,-68 -24,-66 -8,-56 L-8,66 C-24,58 -56,56 -80,62Z" fill="#fff" stroke-width="5"/><path d="M80,-60 C56,-68 24,-66 8,-56 L8,66 C24,58 56,56 80,62Z" fill="#fff" stroke-width="5"/></g>
+    ${critter(-44, 4, 0.42, ...C.rosa, 'coelho')}<path d="M24,-30 L66,-30 M24,-6 L66,-6 M24,18 L56,18" stroke="#c9c2e0" stroke-width="8" stroke-linecap="round"/>`,
+  // missoes: prancheta com checks
+  () => `<g stroke="${S}" stroke-width="9" stroke-linejoin="round"><rect x="-70" y="-80" width="140" height="172" rx="16" fill="#ffa94d"/><rect x="-54" y="-60" width="108" height="136" rx="8" fill="#fff"/>
+    <rect x="-30" y="-96" width="60" height="32" rx="10" fill="#c9d3e6"/></g>
+    ${[0, 1, 2].map((i) => `<path d="M-40,${-30 + i * 40} l10,10 l18,-20" stroke="#3ccf5a" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M0,${-22 + i * 40} L36,${-22 + i * 40}" stroke="#c9c2e0" stroke-width="9" stroke-linecap="round"/>`).join('')}`,
+  // trocar: duas setas
+  () => `<g stroke="${S}" stroke-width="9" stroke-linejoin="round"><path d="M-80,-30 L40,-30 L40,-62 L92,-14 L40,34 L40,2 L-80,2Z" fill="#5ab8ff"/>
+    <path d="M80,30 L-40,30 L-40,-2 L-92,46 L-40,94 L-40,62 L80,62Z" fill="#ff8fc7" transform="translate(0 -10)"/></g>`,
+  // melhorar: estrela com seta
+  () => `<path d="M0,-92 L26,-30 L92,-26 L42,16 L58,82 L0,46 L-58,82 L-42,16 L-92,-26 L-26,-30Z" fill="url(#ouro)" stroke="${S}" stroke-width="9" stroke-linejoin="round"/>
+    <path d="M0,-30 L26,0 L10,0 L10,30 L-10,30 L-10,0 L-26,0Z" fill="#fff" stroke="${S}" stroke-width="5" stroke-linejoin="round"/>`,
+  // roleta
+  () => `<g stroke="${S}" stroke-width="8">${['#ff5b6e', '#ffd93b', '#57d36b', '#5ab8ff', '#b07bff', '#ff8fc7'].map((c, i) => {
+      const a1 = (i / 6) * Math.PI * 2 - Math.PI / 2, a2 = ((i + 1) / 6) * Math.PI * 2 - Math.PI / 2, r = 84;
+      return `<path d="M0,0 L${r * Math.cos(a1)},${r * Math.sin(a1)} A${r},${r} 0 0 1 ${r * Math.cos(a2)},${r * Math.sin(a2)}Z" fill="${c}" stroke-width="5"/>`;
+    }).join('')}<circle r="84" fill="none" stroke-width="10"/><circle r="18" fill="url(#ouro)"/></g>
+    <path d="M-16,-104 L16,-104 L0,-74Z" fill="#fff" stroke="${S}" stroke-width="7" stroke-linejoin="round"/>`,
+  // moeda
+  () => `${moeda(0, 0, 2.9)}${sparkle(62, -62, 1.8)}`,
+  // bolha
+  () => `<circle r="84" fill="#bdeeff" opacity=".85" stroke="${S}" stroke-width="9"/><circle r="84" fill="none" stroke="#5ab8ff" stroke-width="4"/>
+    <path d="M-50,-30 C-44,-56 -22,-70 2,-72" stroke="#fff" stroke-width="14" stroke-linecap="round" fill="none"/><circle cx="40" cy="44" r="10" fill="#fff" opacity=".8"/>`,
+  // cadeado
+  () => `<g stroke="${S}" stroke-width="9" stroke-linejoin="round"><path d="M-46,-10 L-46,-40 C-46,-100 46,-100 46,-40 L46,-10" fill="none" stroke-width="30"/>
+    <path d="M-46,-10 L-46,-40 C-46,-100 46,-100 46,-40 L46,-10" fill="none" stroke="#c9d3e6" stroke-width="16"/>
+    <rect x="-76" y="-16" width="152" height="112" rx="22" fill="url(#ouro)"/><circle cx="0" cy="30" r="14" fill="${S}"/><rect x="-6" y="30" width="12" height="34" rx="5" fill="${S}"/></g>`,
+  // soltar: seta para baixo com ovo
+  () => `${egg(0, -40, 0.9, '#fff6a8', '#ffb300')}<path d="M-24,10 L24,10 L24,40 L56,40 L0,92 L-56,40 L-24,40Z" fill="#c9d3e6" stroke="${S}" stroke-width="9" stroke-linejoin="round"/>`,
+  // ajustes: engrenagem
+  () => `<g stroke="${S}" stroke-width="9" stroke-linejoin="round">${[...Array(8)].map((_, i) => `<rect x="-18" y="-96" width="36" height="40" rx="8" fill="#c9d3e6" transform="rotate(${i * 45})"/>`).join('')}
+    <circle r="68" fill="#c9d3e6"/><circle r="26" fill="#7a6aa8"/></g>`,
+  // presente
+  () => `<g stroke="${S}" stroke-width="9" stroke-linejoin="round"><rect x="-74" y="-22" width="148" height="108" rx="12" fill="#5ab8ff"/><rect x="-86" y="-54" width="172" height="40" rx="10" fill="#7fc8ff"/>
+    <rect x="-14" y="-54" width="28" height="140" fill="#fff36b"/><path d="M0,-54 C-34,-104 -80,-80 -40,-54Z M0,-54 C34,-104 80,-80 40,-54Z" fill="#fff36b"/></g>`,
+  // coroa (VIP)
+  () => `<path d="M-84,50 L-94,-50 L-44,-6 L0,-76 L44,-6 L94,-50 L84,50Z" fill="url(#ouro)" stroke="${S}" stroke-width="10" stroke-linejoin="round"/>
+    <rect x="-84" y="46" width="168" height="30" rx="8" fill="url(#ouro)" stroke="${S}" stroke-width="9"/><circle cx="0" cy="8" r="14" fill="#ff4f7b" stroke="${S}" stroke-width="5"/>
+    <circle cx="-50" cy="18" r="9" fill="#5ab8ff" stroke="${S}" stroke-width="4"/><circle cx="50" cy="18" r="9" fill="#57d36b" stroke="${S}" stroke-width="4"/>`,
+];
+imgs.hud_icones = [1024, 1024, () => svg(1024, 1024, iconesHud.map((f, i) => `<g transform="translate(${128 + (i % 4) * 256} ${128 + Math.floor(i / 4) * 256})">${f()}</g>`).join('')), true];
+
 (async () => {
   const b64 = require('fs').readFileSync(['fonts/_gP_1RrxsjcxVyin9l9n_j2RSg.ttf', 'fonts/LuckiestGuy-Regular.ttf'].map((f) => path.join(D, f)).find((f) => require('fs').existsSync(f))).toString('base64');
   const fontCss = `@font-face{font-family:'Luckiest Guy';src:url(data:font/ttf;base64,${b64}) format('truetype')}`;
   const browser = await chromium.launch();
   const page = await browser.newPage({ deviceScaleFactor: 1 });
   const so = process.argv[2];
-  for (const [nome, [w, h, f]] of Object.entries(imgs)) {
+  for (const [nome, [w, h, f, transparente]] of Object.entries(imgs)) {
     if (so && nome !== so) continue;
     await page.setViewportSize({ width: w, height: h });
-    await page.setContent(`<html><head><style>${fontCss} html,body{margin:0;padding:0;overflow:hidden}</style></head><body>${f()}</body></html>`);
+    await page.setContent(`<html><head><style>${fontCss} html,body{margin:0;padding:0;overflow:hidden;background:transparent}</style></head><body>${f()}</body></html>`);
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(150);
-    await page.screenshot({ path: path.join(OUT, nome + '.png') });
+    await page.screenshot({ path: path.join(OUT, nome + '.png'), omitBackground: !!transparente });
     console.log('ok', nome);
   }
   await browser.close();

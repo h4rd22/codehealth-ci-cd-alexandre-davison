@@ -105,6 +105,76 @@ local function botao(pai: Instance, texto: string, cor: Color3, props: { [string
 	return b
 end
 
+-- Ícones desenhados (folha arte/hud_icones.png, grade 4x4 de 256 px)
+local ICONES: { [string]: number } = {
+	ovos = 0,
+	fusao = 1,
+	base = 2,
+	loja = 3,
+	dex = 4,
+	missoes = 5,
+	trocar = 6,
+	melhorar = 7,
+	roleta = 8,
+	moeda = 9,
+	bolha = 10,
+	cadeado = 11,
+	soltar = 12,
+	ajustes = 13,
+	presente = 14,
+	coroa = 15,
+}
+local TEM_ICONES = type(Config.HudIcones) == "number" and Config.HudIcones > 0
+
+local function icone(pai: Instance, nome: string, props: { [string]: any }?): ImageLabel?
+	local n = ICONES[nome]
+	if not TEM_ICONES or n == nil then
+		return nil
+	end
+	local img = Instance.new("ImageLabel")
+	img.Name = "Icone"
+	img.BackgroundTransparency = 1
+	img.Image = "rbxassetid://" .. tostring(Config.HudIcones)
+	img.ImageRectSize = Vector2.new(256, 256)
+	img.ImageRectOffset = Vector2.new((n % 4) * 256, (n // 4) * 256)
+	img.ScaleType = Enum.ScaleType.Fit
+	for k, v in props or {} do
+		(img :: any)[k] = v
+	end
+	img.Parent = pai
+	return img
+end
+
+-- coloca um ícone grande à esquerda do texto de um botão (emoji se a folha não estiver ligada)
+local function iconeNoBotao(b: TextButton, nome: string, emoji: string?, tamanho: number?)
+	local t = tamanho or 40
+	local pad = b:FindFirstChildOfClass("UIPadding")
+	if pad then
+		pad.PaddingLeft = UDim.new(0, t + 8)
+	end
+	local props = {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, -(t + 4), 0.5, 0),
+		Size = UDim2.fromOffset(t, t),
+		ZIndex = b.ZIndex + 1,
+	}
+	if icone(b, nome, props) then
+		return
+	end
+	if emoji then
+		local figura = Instance.new("TextLabel")
+		figura.BackgroundTransparency = 1
+		for k, v in props do
+			(figura :: any)[k] = v
+		end
+		figura.TextScaled = true
+		figura.Text = emoji
+		figura.Parent = b
+	elseif pad then
+		pad.PaddingLeft = UDim.new(0, 6)
+	end
+end
+
 ------------------------------------------------------------------------
 -- Tela base
 ------------------------------------------------------------------------
@@ -152,13 +222,23 @@ local corMoeda = Instance.new("UIGradient")
 corMoeda.Color = ColorSequence.new(Color3.fromRGB(255, 240, 120), Color3.fromRGB(255, 160, 30))
 corMoeda.Rotation = 45
 corMoeda.Parent = moeda
-rotulo(moeda, {
+local letraMoeda = rotulo(moeda, {
 	Size = UDim2.fromScale(0.7, 0.7),
 	Position = UDim2.fromScale(0.15, 0.15),
 	Text = "M",
 	TextColor3 = Color3.fromRGB(170, 95, 0),
 	TextStrokeTransparency = 1,
 })
+-- com a folha de ícones, a moeda desenhada substitui o círculo
+if icone(moeda, "moeda", { Size = UDim2.fromScale(1.25, 1.25), Position = UDim2.fromScale(-0.125, -0.125) }) then
+	moeda.BackgroundTransparency = 1
+	letraMoeda.Visible = false
+	local contorno = moeda:FindFirstChildOfClass("UIStroke")
+	if contorno then
+		contorno.Enabled = false
+	end
+	corMoeda.Enabled = false
+end
 
 local textoMoedas = rotulo(barraMoedas, {
 	Size = UDim2.new(1, -86, 0, 42),
@@ -372,32 +452,21 @@ local botaoMelhorar =
 	botao(menu, "MELHORAR", Color3.fromRGB(255, 160, 40), { Size = UDim2.fromOffset(120, 62), LayoutOrder = 9 })
 local botaoRoleta =
 	botao(menu, "ROLETA", Color3.fromRGB(255, 90, 160), { Size = UDim2.fromOffset(120, 62), LayoutOrder = 7 })
--- ícone em cada botão do menu (emoji grande à esquerda do texto)
-for b, icone in
+-- ícone em cada botão do menu (desenho da folha de ícones, ou emoji se ela estiver desligada)
+for b, par in
 	{
-		[botaoOvos] = "🥚",
-		[botaoFusao] = "🧪",
-		[botaoBase] = "🏠",
-		[botaoLoja] = "🛒",
-		[botaoDex] = "📖",
-		[botaoMissoes] = "📜",
-		[botaoTrocar] = "🤝",
-		[botaoMelhorar] = "⭐",
-		[botaoRoleta] = "🎡",
+		[botaoOvos] = { "ovos", "🥚" },
+		[botaoFusao] = { "fusao", "🧪" },
+		[botaoBase] = { "base", "🏠" },
+		[botaoLoja] = { "loja", "🛒" },
+		[botaoDex] = { "dex", "📖" },
+		[botaoMissoes] = { "missoes", "📜" },
+		[botaoTrocar] = { "trocar", "🤝" },
+		[botaoMelhorar] = { "melhorar", "⭐" },
+		[botaoRoleta] = { "roleta", "🎡" },
 	}
 do
-	local pad = b:FindFirstChildOfClass("UIPadding")
-	if pad then
-		pad.PaddingLeft = UDim.new(0, 40)
-	end
-	local figura = Instance.new("TextLabel")
-	figura.BackgroundTransparency = 1
-	figura.AnchorPoint = Vector2.new(0, 0.5)
-	figura.Position = UDim2.new(0, -36, 0.5, 0)
-	figura.Size = UDim2.fromOffset(34, 34)
-	figura.TextScaled = true
-	figura.Text = icone
-	figura.Parent = b
+	iconeNoBotao(b, par[1], par[2], if TEM_ICONES then 42 else 34)
 end
 
 local alertaRoleta = rotulo(botaoRoleta, {
@@ -447,6 +516,9 @@ local botaoSoltar = botao(acoes, "SOLTAR" .. dica("G"), Color3.fromRGB(120, 120,
 	LayoutOrder = 3,
 	Visible = false,
 })
+iconeNoBotao(botaoTapa, "bolha", nil, 44)
+iconeNoBotao(botaoTrancar, "cadeado", nil, 44)
+iconeNoBotao(botaoSoltar, "soltar", nil, 44)
 
 ------------------------------------------------------------------------
 -- Estado vindo do servidor
@@ -502,6 +574,20 @@ local aoMudarEstado: { () -> () } = {}
 ------------------------------------------------------------------------
 local painelAberto: Frame? = nil
 
+local ICONE_PAINEL: { [string]: string } = {
+	["Ovos"] = "ovos",
+	["Fusão"] = "fusao",
+	["Minha base"] = "base",
+	["Misturedex"] = "dex",
+	["Missões do dia"] = "missoes",
+	["Loja"] = "loja",
+	["Roleta grátis"] = "roleta",
+	["Trocar com quem?"] = "trocar",
+	["Troca"] = "trocar",
+	["Melhorias"] = "melhorar",
+	["Configurações"] = "ajustes",
+}
+
 local function novoPainel(titulo: string, cor: Color3): (Frame, ScrollingFrame)
 	local painel = Instance.new("Frame")
 	painel.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -530,9 +616,19 @@ local function novoPainel(titulo: string, cor: Color3): (Frame, ScrollingFrame)
 	corCabecalho.Transparency = NumberSequence.new(0.15, 0.55)
 	corCabecalho.Parent = cabecalho
 
+	-- ícone grande "saindo" do canto do título
+	local nomeIcone = ICONE_PAINEL[titulo]
+	local comIcone = nomeIcone ~= nil
+		and icone(painel, nomeIcone, {
+				Position = UDim2.fromOffset(-14, -22),
+				Size = UDim2.fromOffset(78, 78),
+				ZIndex = 3,
+				Rotation = -8,
+			})
+			~= nil
 	rotulo(painel, {
-		Size = UDim2.new(1, -80, 0, 44),
-		Position = UDim2.fromOffset(16, 8),
+		Size = UDim2.new(1, if comIcone then -140 else -80, 0, 44),
+		Position = UDim2.fromOffset(if comIcone then 72 else 16, 8),
 		Text = string.upper(titulo),
 		TextColor3 = Color3.new(1, 1, 1),
 		TextStrokeTransparency = 0,
@@ -2543,6 +2639,7 @@ local botaoAjustes = botao(tela, "AJUSTES", Color3.fromRGB(90, 95, 130), {
 	Position = UDim2.new(1, -12, 0, 12),
 	Size = UDim2.fromOffset(110, 46),
 })
+iconeNoBotao(botaoAjustes, "ajustes", nil, 32)
 
 local function ajustesAtuais(): { ocultar: { [string]: boolean }, som: boolean, leve: boolean, musica: boolean? }
 	local a = estado and estado.ajustes

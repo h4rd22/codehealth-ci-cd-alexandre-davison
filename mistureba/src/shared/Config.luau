@@ -1394,6 +1394,10 @@ Config.Insignias = {
 }
 Config.InsigniaColecao = 20
 
+-- Ícones da tela (folha 1024x1024 com 16 ícones de 256, arte/hud_icones.png).
+-- Com 0 a tela usa os emojis de antes.
+Config.HudIcones = 0
+
 ------------------------------------------------------------------------
 -- Robux. Os IDs ficam 0 até serem criados no Creator Hub (é grátis criar).
 -- Com ID 0 o botão aparece como "em breve".
