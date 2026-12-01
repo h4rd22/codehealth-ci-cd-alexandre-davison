@@ -2208,19 +2208,19 @@ do
 	end
 
 	-- cartão grande de conquista
-	local cartao = Instance.new("Frame")
-	cartao.AnchorPoint = Vector2.new(0.5, 0.5)
-	cartao.Position = UDim2.fromScale(0.5, 0.3)
-	cartao.Size = UDim2.fromOffset(440, 150)
-	cartao.BackgroundColor3 = COR_FUNDO
-	cartao.Visible = false
-	cantos(cartao, 24)
-	borda(cartao, COR_AMARELO, 4)
-	local bordaCartao = cartao:FindFirstChildOfClass("UIStroke") :: UIStroke
+	local cartaoConquista = Instance.new("Frame")
+	cartaoConquista.AnchorPoint = Vector2.new(0.5, 0.5)
+	cartaoConquista.Position = UDim2.fromScale(0.5, 0.3)
+	cartaoConquista.Size = UDim2.fromOffset(440, 150)
+	cartaoConquista.BackgroundColor3 = COR_FUNDO
+	cartaoConquista.Visible = false
+	cantos(cartaoConquista, 24)
+	borda(cartaoConquista, COR_AMARELO, 4)
+	local bordaCartao = cartaoConquista:FindFirstChildOfClass("UIStroke") :: UIStroke
 	local escalaCartao = Instance.new("UIScale")
-	escalaCartao.Parent = cartao
-	cartao.Parent = tela
-	local titulo = rotulo(cartao, {
+	escalaCartao.Parent = cartaoConquista
+	cartaoConquista.Parent = tela
+	local titulo = rotulo(cartaoConquista, {
 		Size = UDim2.new(1, -24, 0, 52),
 		Position = UDim2.fromOffset(12, 12),
 		Text = "",
@@ -2228,7 +2228,7 @@ do
 	})
 	local brilhoTitulo = Instance.new("UIGradient")
 	brilhoTitulo.Parent = titulo
-	local texto = rotulo(cartao, {
+	local texto = rotulo(cartaoConquista, {
 		Size = UDim2.new(1, -30, 0, 30),
 		Position = UDim2.fromOffset(15, 68),
 		Text = "",
@@ -2238,7 +2238,7 @@ do
 	dias.BackgroundTransparency = 1
 	dias.Size = UDim2.new(1, -30, 0, 34)
 	dias.Position = UDim2.fromOffset(15, 106)
-	dias.Parent = cartao
+	dias.Parent = cartaoConquista
 	local listaDias = Instance.new("UIListLayout")
 	listaDias.FillDirection = Enum.FillDirection.Horizontal
 	listaDias.HorizontalAlignment = Enum.HorizontalAlignment.Center
@@ -2272,7 +2272,7 @@ do
 		limpar(dias)
 		local temDias = type(dados.dia) == "number" and type(dados.total) == "number"
 		dias.Visible = temDias
-		cartao.Size = UDim2.fromOffset(440, if temDias then 150 else 110)
+		cartaoConquista.Size = UDim2.fromOffset(440, if temDias then 150 else 110)
 		if temDias then
 			for d = 1, math.min(dados.total, 10) do
 				local bola = rotulo(dias, {
@@ -2296,7 +2296,7 @@ do
 				end
 			end
 		end
-		cartao.Visible = true
+		cartaoConquista.Visible = true
 		escalaCartao.Scale = 0.3
 		TweenService:Create(escalaCartao, TweenInfo.new(0.5, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 		festa(nivel, cor)
@@ -2318,7 +2318,7 @@ do
 			some:Play()
 			some.Completed:Wait()
 			if meu == idCartao then
-				cartao.Visible = false
+				cartaoConquista.Visible = false
 				if conexaoBrilho then
 					conexaoBrilho:Disconnect()
 					conexaoBrilho = nil
