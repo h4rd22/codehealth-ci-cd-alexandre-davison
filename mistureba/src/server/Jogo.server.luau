@@ -63,6 +63,8 @@ local evClima = remote("Clima")
 local evAjustes = remote("Ajustes")
 local evCodigo = remote("Codigo")
 local evChocou = remote("Chocou")
+-- comemoração grande só para quem conquistou (marco da Misturedex, prêmio do dia...)
+local evCelebrar = remote("Celebrar")
 local evRoleta = remote("Roleta") -- qual prêmio saiu, para a tela girar até ele
 
 ------------------------------------------------------------------------
@@ -336,6 +338,12 @@ local function descobrir(jogador: Player, perfil: Dados.Perfil, idCompleto: stri
 		)
 		for _, marco in Config.MarcosBrilhantes do
 			if marco.achadas == n then
+				evCelebrar:FireClient(jogador, {
+					titulo = n .. " BRILHANTES!",
+					texto = "+" .. math.floor(marco.bonus * 100) .. "% de moedas para sempre!",
+					cor = Color3.fromRGB(255, 220, 120),
+					nivel = 5,
+				})
 				evAnuncio:FireAllClients(
 					string.format(
 						"%s juntou %d Misturebas brilhantes! Agora ganha +%d%% de moedas a mais para sempre!",
@@ -366,6 +374,12 @@ local function descobrir(jogador: Player, perfil: Dados.Perfil, idCompleto: stri
 	local achadas = contarDescobertas(perfil)
 	for _, marco in Config.MarcosDex do
 		if marco.achadas == achadas then
+			evCelebrar:FireClient(jogador, {
+				titulo = "MISTUREDEX " .. achadas .. "!",
+				texto = "+" .. math.floor(marco.bonus * 100) .. "% de moedas para sempre!",
+				cor = Color3.fromRGB(120, 255, 220),
+				nivel = 5,
+			})
 			evAnuncio:FireAllClients(
 				string.format(
 					"%s achou %d Misturebas! Agora ganha +%d%% de moedas para sempre!",
@@ -1135,22 +1149,31 @@ local function boasVindas(jogador: Player, perfil: Dados.Perfil)
 		perfil.diaPremio = hoje
 		local dia = (perfil.sequencia - 1) % #Config.PremioDiario + 1
 		local premio = Config.PremioDiario[dia]
+		-- cartão grande com os 7 dias: quanto mais dias seguidos, maior o prêmio
+		local proximo = dia % #Config.PremioDiario + 1
+		local function celebrarDia(texto: string)
+			evCelebrar:FireClient(jogador, {
+				titulo = "PRÊMIO DO DIA " .. dia .. "!",
+				texto = texto .. " Volte amanhã para o dia " .. proximo .. "!",
+				cor = Color3.fromRGB(120, 255, 160),
+				nivel = if dia >= 5 then 4 else 3,
+				dia = dia,
+				total = #Config.PremioDiario,
+			})
+		end
 		if premio.moedas then
 			perfil.moedas += premio.moedas
-			aviso(
-				jogador,
-				string.format("Prêmio do dia %d: +%s moedas! Volte amanhã!", dia, Util.numero(premio.moedas)),
-				Color3.fromRGB(120, 255, 160)
-			)
+			celebrarDia("+" .. Util.numero(premio.moedas) .. " moedas!")
 		elseif premio.ovo then
 			for _, ovo in Config.OvosLoja do
 				if ovo.id == premio.ovo then
-					aviso(
-						jogador,
-						string.format("Prêmio do dia %d: um %s grátis!", dia, ovo.nome),
-						Color3.fromRGB(120, 255, 160)
-					)
-					darCriatura(jogador, sortearCriatura(Util.sortearPeso(ovo.pesos, rng), true, jogador), true)
+					celebrarDia("Um " .. ovo.nome .. " grátis!")
+					-- o ovo choca depois da comemoração, para uma coisa não cobrir a outra
+					task.delay(3.5, function()
+						if jogador.Parent and Dados.obter(jogador) then
+							darCriatura(jogador, sortearCriatura(Util.sortearPeso(ovo.pesos, rng), true, jogador), true)
+						end
+					end)
 				end
 			end
 		end

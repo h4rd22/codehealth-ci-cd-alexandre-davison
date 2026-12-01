@@ -280,6 +280,8 @@ task.spawn(function()
 end)
 
 local moedasAlvo, moedasMostradas, ultimoTextoMoedas = 0, 0, -1
+-- chuva de moedas (definida mais abaixo, no bloco de comemorações)
+local chuvaMoedas: ((ganho: number, renda: number) -> ())? = nil
 local function mostrarMoedas(novas: number, rendaAtual: number)
 	local diferenca = novas - moedasAlvo
 	moedasAlvo = novas
@@ -296,6 +298,9 @@ local function mostrarMoedas(novas: number, rendaAtual: number)
 	end
 	-- ganho grande (venda, prêmio, roleta...) sobe um "+N" na tela
 	if math.abs(diferenca) > math.max(rendaAtual * 3, 10) then
+		if diferenca > 0 and chuvaMoedas then
+			chuvaMoedas(diferenca, rendaAtual)
+		end
 		local voa = rotulo(tela, {
 			AnchorPoint = Vector2.new(0.5, 0),
 			Position = UDim2.new(0.5, 40, 0, 70),
@@ -2125,6 +2130,200 @@ do
 				end
 			end
 			mostrarGanhou(id, extras)
+		end)
+	end)
+end
+
+------------------------------------------------------------------------
+-- Comemorações (dopamina!): chuva de moedas nos ganhos grandes e cartão grande
+-- para conquistas (marco da Misturedex, Coleção Brilhante, prêmio do dia).
+-- Tudo some sozinho em poucos segundos; fica dentro de "do" por causa do limite do Luau.
+------------------------------------------------------------------------
+do
+	local telaFesta = Instance.new("ScreenGui")
+	telaFesta.Name = "Comemorar"
+	telaFesta.ResetOnSpawn = false
+	telaFesta.IgnoreGuiInset = tela.IgnoreGuiInset
+	telaFesta.DisplayOrder = 95
+	telaFesta.Parent = jogador:WaitForChild("PlayerGui")
+
+	-- moedinhas saem do meio da tela e voam até o contador lá em cima, cada uma com um "plim"
+	local chuvaAte = 0
+	chuvaMoedas = function(ganho: number, renda: number)
+		local leve = estado and estado.ajustes and estado.ajustes.leve
+		if leve or os.clock() < chuvaAte then
+			return
+		end
+		chuvaAte = os.clock() + 0.8
+		local vezes = ganho / math.max(renda, 1)
+		local quantas = math.clamp(math.floor(4 + math.log(math.max(vezes, 1), 2) * 1.5), 5, 16)
+		local tamanhoTela = telaFesta.AbsoluteSize
+		local alvo = moeda.AbsolutePosition + moeda.AbsoluteSize / 2
+		for i = 1, quantas do
+			task.delay(i * 0.045, function()
+				local m = Instance.new("Frame")
+				m.AnchorPoint = Vector2.new(0.5, 0.5)
+				m.Size = UDim2.fromOffset(30, 30)
+				m.BackgroundColor3 = Color3.fromRGB(255, 205, 50)
+				m.BorderSizePixel = 0
+				local c = Instance.new("UICorner")
+				c.CornerRadius = UDim.new(0.5, 0)
+				c.Parent = m
+				local b = Instance.new("UIStroke")
+				b.Color = Color3.fromRGB(190, 110, 10)
+				b.Thickness = 3
+				b.Parent = m
+				if
+					icone(m, "moeda", { Size = UDim2.fromScale(1.3, 1.3), Position = UDim2.fromScale(-0.15, -0.15) })
+				then
+					m.BackgroundTransparency = 1
+					b.Enabled = false
+				end
+				local inicio =
+					Vector2.new(tamanhoTela.X / 2 + math.random(-140, 140), tamanhoTela.Y * 0.55 + math.random(-60, 60))
+				m.Position = UDim2.fromOffset(inicio.X, inicio.Y)
+				m.Parent = telaFesta
+				-- primeiro "pula" para cima, depois voa até o contador
+				local pulo = inicio + Vector2.new(math.random(-60, 60), -math.random(40, 90))
+				local subida = TweenService:Create(
+					m,
+					TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+					{ Position = UDim2.fromOffset(pulo.X, pulo.Y) }
+				)
+				subida:Play()
+				subida.Completed:Wait()
+				local voo = TweenService:Create(
+					m,
+					TweenInfo.new(0.45 + math.random() * 0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+					{ Position = UDim2.fromOffset(alvo.X, alvo.Y), Size = UDim2.fromOffset(18, 18) }
+				)
+				voo:Play()
+				voo.Completed:Wait()
+				m:Destroy()
+				tocar(1.2 + i * 0.05, 0.18)
+				escalaMoedas.Scale = 1.15
+				TweenService:Create(escalaMoedas, TweenInfo.new(0.15), { Scale = 1 }):Play()
+			end)
+		end
+	end
+
+	-- cartão grande de conquista
+	local cartao = Instance.new("Frame")
+	cartao.AnchorPoint = Vector2.new(0.5, 0.5)
+	cartao.Position = UDim2.fromScale(0.5, 0.3)
+	cartao.Size = UDim2.fromOffset(440, 150)
+	cartao.BackgroundColor3 = COR_FUNDO
+	cartao.Visible = false
+	cantos(cartao, 24)
+	borda(cartao, COR_AMARELO, 4)
+	local bordaCartao = cartao:FindFirstChildOfClass("UIStroke") :: UIStroke
+	local escalaCartao = Instance.new("UIScale")
+	escalaCartao.Parent = cartao
+	cartao.Parent = tela
+	local titulo = rotulo(cartao, {
+		Size = UDim2.new(1, -24, 0, 52),
+		Position = UDim2.fromOffset(12, 12),
+		Text = "",
+		TextStrokeTransparency = 0.2,
+	})
+	local brilhoTitulo = Instance.new("UIGradient")
+	brilhoTitulo.Parent = titulo
+	local texto = rotulo(cartao, {
+		Size = UDim2.new(1, -30, 0, 30),
+		Position = UDim2.fromOffset(15, 68),
+		Text = "",
+		TextWrapped = true,
+	})
+	local dias = Instance.new("Frame")
+	dias.BackgroundTransparency = 1
+	dias.Size = UDim2.new(1, -30, 0, 34)
+	dias.Position = UDim2.fromOffset(15, 106)
+	dias.Parent = cartao
+	local listaDias = Instance.new("UIListLayout")
+	listaDias.FillDirection = Enum.FillDirection.Horizontal
+	listaDias.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	listaDias.Padding = UDim.new(0, 8)
+	listaDias.SortOrder = Enum.SortOrder.LayoutOrder
+	listaDias.Parent = dias
+
+	local idCartao = 0
+	local inicioBrilho = 0
+	local conexaoBrilho: RBXScriptConnection? = nil
+	ev("Celebrar").OnClientEvent:Connect(function(dados: any)
+		if type(dados) ~= "table" or type(dados.titulo) ~= "string" or type(dados.texto) ~= "string" then
+			return
+		end
+		local cor = if typeof(dados.cor) == "Color3" then dados.cor else COR_AMARELO
+		local nivel = if type(dados.nivel) == "number" then math.clamp(dados.nivel, 1, 6) else 4
+		idCartao += 1
+		local meu = idCartao
+		titulo.Text = dados.titulo
+		titulo.TextColor3 = Color3.new(1, 1, 1)
+		brilhoTitulo.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, cor),
+			ColorSequenceKeypoint.new(0.45, cor),
+			ColorSequenceKeypoint.new(0.5, cor:Lerp(Color3.new(1, 1, 1), 0.8)),
+			ColorSequenceKeypoint.new(0.55, cor),
+			ColorSequenceKeypoint.new(1, cor),
+		})
+		texto.Text = dados.texto
+		bordaCartao.Color = cor
+		-- bolinhas dos dias seguidos (prêmio do dia)
+		limpar(dias)
+		local temDias = type(dados.dia) == "number" and type(dados.total) == "number"
+		dias.Visible = temDias
+		cartao.Size = UDim2.fromOffset(440, if temDias then 150 else 110)
+		if temDias then
+			for d = 1, math.min(dados.total, 10) do
+				local bola = rotulo(dias, {
+					Size = UDim2.fromOffset(34, 34),
+					Text = tostring(d),
+					LayoutOrder = d,
+					BackgroundTransparency = 0,
+					BackgroundColor3 = if d < dados.dia
+						then cor:Lerp(Color3.new(0, 0, 0), 0.35)
+						elseif d == dados.dia then cor
+						else COR_CARTAO,
+					TextColor3 = if d <= dados.dia then Color3.new(1, 1, 1) else Color3.fromRGB(150, 150, 180),
+				})
+				cantos(bola, 17)
+				if d == dados.dia then
+					borda(bola, Color3.new(1, 1, 1), 3)
+					local pulo = Instance.new("UIScale")
+					pulo.Scale = 1.6
+					pulo.Parent = bola
+					TweenService:Create(pulo, TweenInfo.new(0.6, Enum.EasingStyle.Elastic), { Scale = 1.15 }):Play()
+				end
+			end
+		end
+		cartao.Visible = true
+		escalaCartao.Scale = 0.3
+		TweenService:Create(escalaCartao, TweenInfo.new(0.5, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		festa(nivel, cor)
+		inicioBrilho = os.clock()
+		if not conexaoBrilho then
+			conexaoBrilho = game:GetService("RunService").RenderStepped:Connect(function()
+				brilhoTitulo.Offset = Vector2.new(((os.clock() - inicioBrilho) * 0.9) % 2 - 1, 0)
+			end)
+		end
+		task.delay(3.4, function()
+			if meu ~= idCartao then
+				return
+			end
+			local some = TweenService:Create(
+				escalaCartao,
+				TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+				{ Scale = 0.3 }
+			)
+			some:Play()
+			some.Completed:Wait()
+			if meu == idCartao then
+				cartao.Visible = false
+				if conexaoBrilho then
+					conexaoBrilho:Disconnect()
+					conexaoBrilho = nil
+				end
+			end
 		end)
 	end)
 end
