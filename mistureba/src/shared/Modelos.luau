@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Especiais = require(ReplicatedStorage.Shared.Especiais)
+local Poder = require(ReplicatedStorage.Shared.Poder)
 local Estilo = require(ReplicatedStorage.Shared.Estilo)
 local Tracos = require(ReplicatedStorage.Shared.Tracos)
 local Util = require(ReplicatedStorage.Shared.Util)
@@ -628,6 +629,10 @@ function Criaturas.modelo(id: string): Model
 	if especial then
 		especial.montar({ modelo = modelo, corpo = corpo, e = e })
 	end
+	-- raios e aura de energia (o cliente desenha, ver client/Poder.client.luau)
+	if Poder.de(def.base or def.id) then
+		CollectionService:AddTag(modelo, "Poder")
+	end
 
 	-- pezinho de enfeite embaixo dos pés: disco claro com borda brilhante da cor da raridade
 	-- (fica no nível dos pés para o modelo não flutuar)
@@ -986,6 +991,7 @@ function Criaturas.modeloCarregar(id: string): Model
 			d:Destroy()
 		end
 	end
+	CollectionService:RemoveTag(modelo, "Poder") -- na cabeça fica sem raios (não polui a tela)
 	modelo:ScaleTo(0.6)
 	-- o servidor põe o pivô a 2,5 + meia altura do corpo acima da cabeça; deslocamos o pivô
 	-- para os pés ficarem logo em cima da cabeça, sem a bichinha flutuar longe

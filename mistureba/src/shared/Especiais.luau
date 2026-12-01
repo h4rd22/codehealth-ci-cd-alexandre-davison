@@ -798,6 +798,152 @@ Lista.aquariorca = {
 	end,
 }
 
+------------------------------------------------------------------------
+-- As 6 com PODER (2026-12-01): o modelo vem do Blender (ArteRaras); aqui só ficam
+-- a aura subindo, as faíscas e a luz. Os raios em ziguezague e a bolha de energia
+-- são desenhados pelo cliente (shared/Poder.luau), só perto da câmera.
+------------------------------------------------------------------------
+local function auraDePoder(ctx: Ctx, cor: Color3, cor2: Color3, forca: number, faisca: boolean)
+	-- aura: chamas de energia subindo em volta do corpo
+	local aura = particulas(ctx.corpo, ctx.e, {
+		textura = FOGO,
+		cor0 = cor,
+		cor1 = cor2,
+		taxa = 8 + 6 * forca,
+		vida = { 0.5, 0.9 },
+		vel = { 1.2, 2.2 },
+		tam0 = 1.1 + 0.25 * forca,
+		transp0 = 0.55,
+		espalha = 12,
+		luz = 1,
+	})
+	aura.Name = "AuraPoder"
+	aura.LockedToPart = true
+	if faisca then
+		local f = particulas(ctx.corpo, ctx.e, {
+			textura = FAISCA,
+			cor0 = Color3.new(1, 1, 1),
+			cor1 = cor,
+			taxa = 6 + 4 * forca,
+			vida = { 0.15, 0.35 },
+			vel = { 3, 6 },
+			tam0 = 0.5,
+		})
+		f.Name = "FaiscaPoder"
+	end
+	local luz = Instance.new("PointLight")
+	luz.Color = cor
+	luz.Brightness = 1 + 0.5 * forca
+	luz.Range = (8 + 2 * forca) * ctx.e
+	luz.Shadows = false
+	luz.Parent = ctx.corpo
+end
+
+Lista.tomadragao = {
+	-- dragão elétrico ligado na tomada
+	corpo = c(255, 210, 58),
+	barriga = c(255, 243, 196),
+	iris = c(41, 182, 255),
+	aura = c(90, 220, 255),
+	semAcessorio = true,
+	montar = function(ctx)
+		auraDePoder(ctx, c(90, 220, 255), c(255, 240, 110), 1, true)
+	end,
+}
+
+Lista.gorilava = {
+	-- gorila de pedra de vulcão: aura de fogo e brasas
+	corpo = c(58, 51, 64),
+	barriga = c(90, 79, 99),
+	iris = c(255, 138, 42),
+	aura = c(255, 110, 30),
+	semAcessorio = true,
+	montar = function(ctx)
+		auraDePoder(ctx, c(255, 110, 30), c(255, 215, 70), 1, false)
+		local brasa = particulas(ctx.corpo, ctx.e, {
+			textura = FAISCA,
+			cor0 = c(255, 200, 60),
+			cor1 = c(255, 80, 20),
+			taxa = 6,
+			vida = { 0.8, 1.4 },
+			vel = { 1.5, 3 },
+			tam0 = 0.35,
+			gravidade = -1,
+		})
+		brasa.Name = "BrasaPoder"
+	end,
+}
+
+Lista.tubarraio = {
+	-- tubarão da tempestade
+	corpo = c(47, 111, 216),
+	barriga = c(238, 244, 255),
+	iris = c(255, 230, 70),
+	aura = c(120, 235, 255),
+	semAcessorio = true,
+	montar = function(ctx)
+		auraDePoder(ctx, c(120, 235, 255), Color3.new(1, 1, 1), 2, true)
+	end,
+}
+
+Lista.corujaurora = {
+	-- coruja da aurora boreal: aura que muda de cor
+	corpo = c(75, 58, 156),
+	barriga = c(185, 168, 255),
+	iris = c(255, 243, 160),
+	aura = c(110, 255, 190),
+	semAcessorio = true,
+	montar = function(ctx)
+		auraDePoder(ctx, c(110, 255, 190), c(200, 130, 255), 2, false)
+		particulas(ctx.corpo, ctx.e, {
+			textura = FAISCA,
+			cor0 = c(110, 255, 190),
+			cor1 = c(255, 120, 220),
+			taxa = 6,
+			vida = { 1, 1.6 },
+			vel = { 0.5, 1.2 },
+			tam0 = 0.45,
+			giro = 90,
+		}).Name =
+			"EstrelaPoder"
+	end,
+}
+
+Lista.zeusquilo = {
+	-- esquilo rei do trovão
+	corpo = c(199, 119, 58),
+	barriga = c(255, 230, 196),
+	iris = c(74, 216, 255),
+	aura = c(130, 235, 255),
+	semAcessorio = true,
+	montar = function(ctx)
+		auraDePoder(ctx, c(130, 235, 255), c(255, 240, 120), 3, true)
+	end,
+}
+
+Lista.supernovaca = {
+	-- vaca de galáxia
+	corpo = c(246, 242, 255),
+	barriga = c(255, 214, 239),
+	iris = c(106, 60, 255),
+	aura = c(255, 120, 230),
+	semAcessorio = true,
+	montar = function(ctx)
+		auraDePoder(ctx, c(255, 120, 230), c(130, 240, 255), 3, true)
+		particulas(ctx.corpo, ctx.e, {
+			textura = FAISCA,
+			cor0 = c(255, 243, 160),
+			cor1 = c(130, 240, 255),
+			taxa = 8,
+			vida = { 1.2, 2 },
+			vel = { 0.4, 1 },
+			tam0 = 0.5,
+			giro = 120,
+		}).Name =
+			"GalaxiaPoder"
+	end,
+}
+
 function Especiais.de(id: string): Especial?
 	return Lista[id]
 end

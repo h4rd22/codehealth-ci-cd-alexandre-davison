@@ -75,6 +75,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Modelos = require(Shared:WaitForChild("Modelos"))
+local Poder = require(Shared:WaitForChild("Poder"))
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 
 local jogador = Players.LocalPlayer
@@ -109,6 +110,59 @@ local function tween(obj: Instance, tempo: number, props: { [string]: any }, est
 		TweenService:Create(obj, TweenInfo.new(tempo, estilo or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props)
 	t:Play()
 	return t
+end
+
+-- Raio desenhado na tela (2D): ziguezague branco com borda colorida que some rápido.
+local function raio2D(pai: GuiObject, a: Vector2, b: Vector2, cor: Color3, grossura: number)
+	local d = b - a
+	if d.Magnitude < 1 then
+		return
+	end
+	local normal = Vector2.new(-d.Y, d.X).Unit
+	local pts = { a }
+	local n = 6
+	for k = 1, n - 1 do
+		table.insert(pts, a + d * (k / n) + normal * (math.random() - 0.5) * d.Magnitude * 0.16)
+	end
+	table.insert(pts, b)
+	local grupo = Instance.new("CanvasGroup")
+	grupo.Size = UDim2.fromScale(1, 1)
+	grupo.BackgroundTransparency = 1
+	grupo.ZIndex = 8
+	for i = 1, #pts - 1 do
+		local p0, p1 = pts[i], pts[i + 1]
+		local seg = p1 - p0
+		local f = Instance.new("Frame")
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.Position = UDim2.fromOffset((p0.X + p1.X) / 2, (p0.Y + p1.Y) / 2)
+		f.Size = UDim2.fromOffset(seg.Magnitude + grossura, grossura)
+		f.Rotation = math.deg(math.atan2(seg.Y, seg.X))
+		f.BackgroundColor3 = Color3.new(1, 1, 1)
+		f.BorderSizePixel = 0
+		local borda = Instance.new("UIStroke")
+		borda.Color = cor
+		borda.Thickness = grossura * 0.9
+		borda.Parent = f
+		f.Parent = grupo
+	end
+	grupo.Parent = pai
+	local t = TweenService:Create(grupo, TweenInfo.new(0.22), { GroupTransparency = 1 })
+	t:Play()
+	t.Completed:Once(function()
+		grupo:Destroy()
+	end)
+end
+
+-- um raio caindo da borda da tela até o centro (ou atravessando a tela)
+local function raioNaTela(gui: ScreenGui, cor: Color3, alvo: Vector2?)
+	local w, h = gui.AbsoluteSize.X, gui.AbsoluteSize.Y
+	if w < 10 then
+		return
+	end
+	local ang = math.random() * math.pi * 2
+	local borda = Vector2.new(w / 2 + math.cos(ang) * w * 0.7, h / 2 + math.sin(ang) * h * 0.7)
+	local fim = alvo or Vector2.new(w * (0.3 + math.random() * 0.4), h * (0.3 + math.random() * 0.4))
+	raio2D(gui :: any, borda, fim, cor, math.max(4, h / 120))
 end
 
 local revelando = 0
@@ -159,6 +213,20 @@ local function revelar(id: string)
 	contorno.Thickness = 4
 	contorno.Parent = bola
 	local carga = 0.7 + extra * 0.25
+	local tipoPoder = Poder.de(def.base or id)
+	if tipoPoder then
+		carga += 0.35 -- um pouquinho mais de suspense: raios caindo na bola
+		local corRaio = tipoPoder.cor
+		task.spawn(function()
+			local fim = os.clock() + carga
+			while os.clock() < fim and gui.Parent do
+				local w, h = gui.AbsoluteSize.X, gui.AbsoluteSize.Y
+				raioNaTela(gui, corRaio, Vector2.new(w * 0.5, h * 0.48))
+				tocar(gui, 0.3 + math.random() * 0.15, 0.25)
+				task.wait(if modoLeve then 0.3 else 0.13)
+			end
+		end)
+	end
 	tween(bola, carga, { Size = UDim2.fromOffset(150 + extra * 40, 150 + extra * 40) }, Enum.EasingStyle.Quint)
 	task.spawn(function()
 		local notas = 5 + extra * 2
@@ -192,6 +260,38 @@ local function revelar(id: string)
 	flash.ZIndex = 10
 	flash.Parent = gui
 	tween(flash, 0.5, { BackgroundTransparency = 1 })
+	if tipoPoder then
+		-- segundo clarão colorido (trovão) e uma onda de choque saindo do meio
+		task.delay(0.16, function()
+			flash.BackgroundColor3 = tipoPoder.cor
+			flash.BackgroundTransparency = 0.25
+			tween(flash, 0.45, { BackgroundTransparency = 1 })
+		end)
+		local onda = Instance.new("Frame")
+		onda.AnchorPoint = Vector2.new(0.5, 0.5)
+		onda.Position = UDim2.fromScale(0.5, 0.48)
+		onda.Size = UDim2.fromOffset(40, 40)
+		onda.BackgroundTransparency = 1
+		onda.ZIndex = 9
+		local cantoOnda = Instance.new("UICorner")
+		cantoOnda.CornerRadius = UDim.new(0.5, 0)
+		cantoOnda.Parent = onda
+		local aspectoOnda = Instance.new("UIAspectRatioConstraint")
+		aspectoOnda.Parent = onda
+		local linha = Instance.new("UIStroke")
+		linha.Color = tipoPoder.cor
+		linha.Thickness = 14
+		linha.Parent = onda
+		onda.Parent = gui
+		tween(onda, 0.6, { Size = UDim2.fromScale(1.6, 1.6) })
+		tween(linha, 0.6, { Transparency = 1, Thickness = 2 })
+		task.delay(0.65, function()
+			onda:Destroy()
+		end)
+		for _ = 1, if modoLeve then 2 else 5 do
+			raioNaTela(gui, tipoPoder.cor, nil)
+		end
+	end
 
 	-- raios girando
 	local raios = Instance.new("Frame")
@@ -251,6 +351,8 @@ local function revelar(id: string)
 	camera.Parent = vp
 	vp.CurrentCamera = camera
 	local distancia = raio / math.tan(math.rad(20)) * 0.7
+	-- eletricidade e bolha de energia em volta do bicho (peças Neon aparecem no ViewportFrame)
+	local estadoPoder = if tipoPoder then Poder.criar(modelo, tipoPoder, modelo, true, modoLeve) else nil
 
 	-- título
 	local titulo = Instance.new("TextLabel")
@@ -285,7 +387,17 @@ local function revelar(id: string)
 		tagMut.TextColor3 = mut.cor
 		tagMut.Parent = gui
 	end
-	for _, rotulo in { titulo, nome } do
+	local rotulos = { titulo, nome }
+	if tipoPoder then
+		local poderTxt = nome:Clone()
+		poderTxt.Position = UDim2.fromScale(0.5, 0.215)
+		poderTxt.Size = UDim2.fromScale(0.7, 0.055)
+		poderTxt.Text = if extra >= 2 then "PODER MÁXIMO!" else "PODER LIBERADO!"
+		poderTxt.TextColor3 = tipoPoder.cor
+		poderTxt.Parent = gui
+		table.insert(rotulos, poderTxt)
+	end
+	for _, rotulo in rotulos do
 		local escala = Instance.new("UIScale")
 		escala.Scale = 0.2
 		escala.Parent = rotulo
@@ -293,7 +405,8 @@ local function revelar(id: string)
 	end
 
 	-- anima: câmera chega perto, Mistureba gira, raios giram, tela treme um pouco
-	local duracao = 2.6 + extra * 0.5
+	local duracao = 2.6 + extra * 0.5 + (if tipoPoder then 0.9 else 0)
+	local proximoRaio = 0
 	local inicio = os.clock()
 	local conexao
 	conexao = RunService.RenderStepped:Connect(function()
@@ -305,6 +418,15 @@ local function revelar(id: string)
 		raios.Rotation = t * (25 + extra * 15)
 		local tremor = math.max(0, 0.4 - t) * (6 + extra * 6)
 		vp.Position = UDim2.new(0.5, math.random(-10, 10) * tremor / 10, 0.46, math.random(-10, 10) * tremor / 10)
+		if estadoPoder and tipoPoder then
+			Poder.passo(estadoPoder, os.clock())
+			-- título pisca entre a cor da raridade e a cor do poder, como lâmpada em curto
+			titulo.TextColor3 = if math.floor(t * 8) % 2 == 0 then cor else tipoPoder.cor
+			if t > 0.4 and t >= proximoRaio and t < duracao - 0.6 then
+				proximoRaio = t + (if modoLeve then 0.9 else 0.45) + math.random() * 0.3
+				raioNaTela(gui, tipoPoder.cor, nil)
+			end
+		end
 	end)
 
 	task.wait(duracao)

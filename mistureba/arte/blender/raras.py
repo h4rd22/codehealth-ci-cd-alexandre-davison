@@ -747,12 +747,346 @@ def raposanterna():
         barra((lx + 0.08 * math.cos(a), ly + 0.08 * math.sin(a), lz - 0.44), (lx + 0.1 * math.cos(a), ly + 0.1 * math.sin(a), lz - 0.7), 0.015, "ffd23a", verts=5)
 
 
+# ---------------- 10 novas com poder (2026-12-01) ----------------
+def raio_grosso(p0, p1, cor, raio=0.05, quebras=4, desvio=0.18, semente=0, matl="Neon"):
+    """Raio de eletricidade em ziguezague ligando dois pontos (barrinhas Neon)."""
+    rng = random.Random(semente)
+    a, b = Vector(p0), Vector(p1)
+    d = b - a
+    lado = d.cross(Vector((0, 0, 1)))
+    if lado.length < 1e-3:
+        lado = Vector((1, 0, 0))
+    lado.normalize()
+    cima = lado.cross(d).normalized()
+    pts = [a]
+    for k in range(1, quebras):
+        t = k / quebras
+        s = desvio * (1 if k % 2 else -1) * rng.uniform(0.6, 1.2)
+        pts.append(a + d * t + lado * s + cima * rng.uniform(-0.5, 0.5) * desvio)
+    pts.append(b)
+    for i in range(len(pts) - 1):
+        barra(tuple(pts[i]), tuple(pts[i + 1]), raio, cor, matl, verts=6)
+        esfera(tuple(pts[i + 1]), (raio, raio, raio), cor, matl, sub=0, seg=8)
+
+
+def pantufoca():
+    """Comum: foca fofinha que mora dentro de uma pantufa rosa com pompom."""
+    rosa, rosa_esc, cinza, branco = "ff9ec4", "e8709f", "b9c4d6", "f4f7ff"
+    # pantufa (sola + peito do pé)
+    caixa((0, 0.1, 0.18), (0.95, 1.35, 0.18), "fff1f6", bevel=0.16)
+    esfera((0, 0.25, 0.55), (0.98, 1.3, 0.55), rosa, papel="Corpo", seg=28)
+    toro((0, -0.25, 0.95), 0.62, 0.13, "ffffff", esc=(1, 0.75, 1), rot=(0.25, 0, 0))
+    # foca saindo da pantufa
+    zc = 1.35
+    esfera((0, -0.25, zc), (0.72, 0.66, 0.62), cinza, seg=24)
+    _rosto_em((0, -0.25), 0.72, 0.66, 0.62, zc, "3a6bd8", "feliz")
+    esfera((0, -0.87, zc - 0.18), (0.24, 0.13, 0.13), branco)
+    esfera((0, -0.97, zc - 0.1), (0.07, 0.05, 0.05), ESCURO, sub=0, seg=10)
+    for lado in (-1, 1):
+        for k in (-1, 0, 1):
+            barra((0.14 * lado, -0.95, zc - 0.17), (0.55 * lado, -0.92, zc - 0.14 + 0.07 * k), 0.012, "ffffff", verts=5)
+        # nadadeiras apoiadas na borda da pantufa
+        esfera((0.62 * lado, -0.6, 0.98), (0.3, 0.16, 0.1), cinza, rot=(0, 0.3 * lado, 0.5 * lado))
+    # pompom e orelhinhas de coelho da pantufa
+    esfera((0, -1.15, 0.55), (0.25, 0.25, 0.25), "ffffff", seg=16)
+    for lado in (-1, 1):
+        esfera((0.55 * lado, 0.95, 1.2), (0.16, 0.12, 0.45), rosa, rot=(0.3, 0.35 * lado, 0))
+        esfera((0.55 * lado, 0.88, 1.2), (0.08, 0.06, 0.32), rosa_esc, rot=(0.3, 0.35 * lado, 0))
+
+
+def baldinossauro():
+    """Comum: dinossaurinho verde brincando dentro de um balde de praia com pazinha."""
+    verde, verde_esc, azul = "6ed66a", "3fa84a", "3aa0ff"
+    zc, topo = bicho(verde, "e8ffc8", "2a6b2a", humor="sorrisao", pes=False)
+    # balde (cone invertido) cobrindo a parte de baixo
+    cone((0, 0, 0.32), 0.82, 1.02, 0.64, azul, verts=32, sub=0)
+    toro((0, 0, 0.64), 1.02, 0.06, "ffd23a")
+    toro((0, 0, 0.1), 0.85, 0.05, "ffd23a")
+    # alça do balde
+    toro((0, 0, 0.64), 1.05, 0.04, "ffd23a", rot=(math.pi / 2, 0, 0), esc=(1, 1, 1))
+    # escamas nas costas
+    for i in range(4):
+        a = math.radians(60 + i * 22)
+        cone((0, 0.92 * math.cos(a) * 0.95, zc + 0.9 * math.sin(a) * 0.95), 0.18 - 0.02 * i, 0.0, 0.38, verde_esc, rot=(a - math.pi / 2, 0, 0), sub=1, verts=6)
+    # rabo saindo pelas costas do balde
+    for i, (y, z, r) in enumerate([(0.95, 0.95, 0.24), (1.25, 1.1, 0.18), (1.45, 1.3, 0.13)]):
+        esfera((0.1 * i, y, z), (r, r * 1.2, r), verde)
+    # pazinha laranja
+    barra((1.15, -0.35, 0.5), (1.25, -0.55, 1.75), 0.05, "ff8a2a", verts=8)
+    esfera((1.27, -0.6, 1.95), (0.22, 0.06, 0.28), "ff8a2a", rot=(0.15, 0, -0.08))
+    # estrela-do-mar no balde
+    estrela4((0, -0.98, 0.32), 0.2, "ff6f95", rot=(math.pi / 2, 0, 0))
+
+
+def skatexugo():
+    """Raro: texugo radical em cima de um skate, de boné virado."""
+    cinza, preto, branco = "8a8f9c", "2b2b36", "f4f4f8"
+    # skate
+    caixa((0, 0, 0.32), (0.75, 1.55, 0.06), "ff3d5e", bevel=0.05)
+    for yy in (-1.5, 1.5):
+        caixa((0, yy, 0.38), (0.75, 0.15, 0.04), "ff3d5e", rot=(0.4 * (1 if yy > 0 else -1), 0, 0), bevel=0.04)
+    for lx in (-1, 1):
+        for ly in (-1, 1):
+            cilindro((0.55 * lx, 0.95 * ly, 0.14), 0.14, 0.12, "ffd23a", rot=(0, math.pi / 2, 0), bevel=0.03)
+    # texugo
+    zc = 1.25
+    esfera((0, 0, zc), (0.95, 0.9, 0.85), cinza, papel="Corpo", seg=28)
+    esfera((0, -0.45, zc - 0.25), (0.55, 0.42, 0.5), branco, papel="Barriga")
+    # faixa branca na cara e listras pretas dos olhos
+    for lado in (-1, 1):
+        esfera((0.38 * lado, -0.6, zc + 0.15), (0.2, 0.3, 0.42), preto, rot=(0.5, 0, -0.25 * lado))
+        esfera((0.45 * lado, -0.2, 0.55), (0.25, 0.3, 0.2), preto)
+        esfera((0.92 * lado, -0.15, zc - 0.1), (0.18, 0.2, 0.28), preto, rot=(0, 0.6 * lado, 0))
+        esfera((0.6 * lado, 0.1, zc + 0.8), (0.15, 0.1, 0.13), preto)
+    rosto(0.95, 0.9, 0.85, zc, "8a4fff", "lingua")
+    esfera((0, -0.92, zc - 0.05), (0.1, 0.06, 0.07), ESCURO, sub=0, seg=12)
+    # boné virado para trás
+    zb = zc + 0.7
+    esfera((0, 0.05, zb), (0.62, 0.62, 0.32), "2fbf71")
+    caixa((0, 0.65, zb - 0.12), (0.35, 0.3, 0.03), "2fbf71", rot=(-0.2, 0, 0), bevel=0.03)
+    esfera((0, 0.05, zb + 0.3), (0.07, 0.07, 0.05), "ffffff", sub=0, seg=10)
+    # rabinho
+    esfera((0, 0.85, zc - 0.3), (0.2, 0.3, 0.2), preto, rot=(-0.6, 0, 0))
+
+
+def pandalampada():
+    """Raro: panda com uma lâmpada acesa na cabeça (teve uma ideia brilhante!)."""
+    branco, preto = "f6f6fa", "2b2b36"
+    zc, topo = bicho(branco, "ffffff", "4a3a2a", humor="uau", cor_pe=preto)
+    for lado in (-1, 1):
+        esfera((0.38 * lado, -0.78, zc + 0.15), (0.22, 0.12, 0.27), preto, rot=(0, 0, -0.5 * lado))
+        esfera((0.62 * lado, 0.05, topo - 0.12), (0.22, 0.14, 0.22), preto)
+        esfera((0.97 * lado, -0.12, zc - 0.12), (0.2, 0.22, 0.3), preto, rot=(0, 0.5 * lado, 0))
+    esfera((0, -0.93, zc - 0.12), (0.09, 0.05, 0.06), ESCURO, sub=0, seg=12)
+    # lâmpada: rosca de metal + bulbo amarelo brilhante + filamento
+    zl = topo + 0.15
+    for k in range(3):
+        cilindro((0, 0.05, zl + k * 0.1), 0.2, 0.08, "b9c1d0", verts=20, bevel=0.03)
+    esfera((0, 0.05, zl + 0.62), (0.42, 0.42, 0.48), "ffe66b", "Neon", seg=24)
+    toro((0, 0.05, zl + 0.6), 0.12, 0.025, "ffffff", "Neon", rot=(math.pi / 2, 0, 0))
+    # faísquinhas da ideia
+    for i in range(5):
+        a = math.radians(-60 + i * 30)
+        p0 = (0.6 * math.sin(a), 0.05, zl + 0.62 + 0.6 * math.cos(a))
+        p1 = (0.9 * math.sin(a), 0.05, zl + 0.62 + 0.9 * math.cos(a))
+        barra(p0, p1, 0.03, "fff3a0", "Neon", verts=6)
+    # broto de bambu na mão
+    barra((0.95, -0.4, 0.5), (1.05, -0.45, 1.6), 0.06, "5bbf4a", verts=8)
+    esfera((1.12, -0.45, 1.5), (0.18, 0.04, 0.08), "7ad85a", rot=(0, -0.6, 0))
+
+
+def tomadragao():
+    """Lendária: dragão elétrico. Chifres de pino de tomada, rabo de fio com plugue e raios na crista."""
+    amarelo, azul, metal, eletrico = "ffd23a", "2a3d8f", "c9d1e0", "7ae8ff"
+    zc, topo = bicho(amarelo, "fff3c4", "29b6ff", humor="sorrisao", cor_pe="e5a91a")
+    # chifres = pinos de tomada de metal
+    for lado in (-1, 1):
+        caixa((0.36 * lado, 0.0, topo + 0.3), (0.07, 0.18, 0.36), metal, "Metal", rot=(0, 0.3 * lado, 0), bevel=0.05)
+        cilindro((0.36 * lado + 0.11 * lado, 0.0, topo + 0.38), 0.07, 0.16, "8a93a8", rot=(0, math.pi / 2 + 0.3 * lado, 0), verts=12, bevel=0.02)
+    # crista de raios nas costas (de pé, saindo do corpo)
+    for i, (yy, zz, h) in enumerate([(0.35, topo + 0.25, 0.85), (0.75, zc + 0.75, 0.75), (0.98, zc + 0.25, 0.6)]):
+        raio_zigue((0, yy, zz), h, eletrico, rot=(0, 0, math.pi / 2))
+    # raio na barriga
+    raio_zigue((0, -0.9, zc - 0.6), 0.45, "29b6ff", rot=(0, 0, 0))
+    # asas azuis de morcego com membrana elétrica
+    for lado in (-1, 1):
+        asa_morcego(lado, (0.6 * lado, 0.45, zc + 0.35), azul, "3fb7ff", tam=1.1)
+    # rabo de fio com plugue na ponta
+    pts = [(0, 0.85, 0.5), (0.4, 1.3, 0.35), (0.8, 1.55, 0.55), (1.0, 1.55, 0.95)]
+    for i in range(len(pts) - 1):
+        barra(pts[i], pts[i + 1], 0.1, "333a4d", verts=10)
+        esfera(pts[i + 1], (0.1, 0.1, 0.1), "333a4d", sub=0, seg=10)
+    caixa((1.0, 1.55, 1.2), (0.22, 0.16, 0.22), "f4f4f8", bevel=0.06)
+    for lado in (-1, 1):
+        caixa((1.0 + 0.08 * lado, 1.55, 1.5), (0.03, 0.06, 0.12), metal, bevel=0.01)
+    # faíscas saindo do plugue e entre os chifres
+    raio_grosso((1.0, 1.55, 1.62), (1.25, 1.35, 2.25), eletrico, raio=0.035, semente=1)
+    # bochechas de pilha
+    for lado in (-1, 1):
+        esfera((0.66 * lado, -0.6, zc - 0.15), (0.16, 0.06, 0.12), "ff5d5d", "Neon", sub=0, seg=12)
+
+
+def gorilava():
+    """Lendária: gorila de pedra vulcânica com rachaduras de lava e coroa de fogo."""
+    pedra, pedra_esc, lava, lava2 = "3a3340", "28232e", "ff6a1a", "ffd23a"
+    zc, topo = bicho(pedra, "5a4f63", "ff8a2a", rx=1.1, ry=0.95, rz=0.95, humor="bravo", cor_pe=pedra_esc)
+    # rachaduras de lava pelo corpo
+    rng = random.Random(7)
+    for i in range(9):
+        a = rng.uniform(-2.6, 2.6)
+        z = rng.uniform(zc - 0.45, zc + 0.6)
+        x, y = 1.08 * math.sin(a), -0.93 * math.cos(a)
+        esfera((x, y, z), (0.05, 0.05, rng.uniform(0.16, 0.3)), lava, "Neon", rot=(0, rng.uniform(-0.8, 0.8), a), sub=0, seg=8)
+    # punhos gigantes de lava
+    for lado in (-1, 1):
+        esfera((1.25 * lado, -0.45, 0.55), (0.42, 0.42, 0.4), pedra_esc)
+        for k in range(3):
+            esfera((1.25 * lado + 0.12 * (k - 1), -0.82, 0.62), (0.1, 0.06, 0.12), lava, "Neon", sub=0, seg=10)
+    # testa de gorila
+    esfera((0, -0.6, zc + 0.48), (0.65, 0.28, 0.16), pedra_esc)
+    esfera((0, -0.93, zc - 0.2), (0.32, 0.12, 0.2), "5a4f63")
+    # coroa de chamas
+    for i in range(7):
+        a = i / 7 * math.tau
+        h = 0.55 + 0.25 * (i % 2)
+        cone((0.45 * math.cos(a), 0.05 + 0.45 * math.sin(a), topo + h / 2 - 0.05), 0.16, 0.0, h, lava if i % 2 else lava2, "Neon", sub=1, verts=8)
+    esfera((0, 0.05, topo + 0.05), (0.45, 0.45, 0.12), lava, "Neon", sub=0, seg=16)
+    # pedrinhas de magma flutuando
+    for i in range(4):
+        a = i / 4 * math.tau + 0.4
+        esfera((1.6 * math.cos(a), 0.1 + 1.5 * math.sin(a), zc + 0.8 + 0.2 * (i % 2)), (0.13, 0.13, 0.13), lava2 if i % 2 else lava, "Neon", sub=0, seg=10)
+
+
+def tubarraio():
+    """Mítica: tubarão que nada numa nuvem de tempestade e solta raios pela barbatana."""
+    azul, azul_esc, branco, eletrico = "2f6fd8", "1d3f8f", "eef4ff", "8ff0ff"
+    zc = 1.05
+    esfera((0, 0.1, zc), (0.95, 1.35, 0.85), azul, papel="Corpo", seg=28)
+    esfera((0, -0.4, zc - 0.32), (0.66, 0.7, 0.45), branco, papel="Barriga")
+    rosto(0.95, 1.18, 0.85, zc, "ffe646", "sorrisao")
+    # dentinhos
+    for k in range(-2, 3):
+        cone((0.08 * k, -1.12, zc - 0.3), 0.04, 0.0, 0.09, "ffffff", rot=(math.pi, 0, 0), sub=0, verts=5)
+    # barbatana dorsal em forma de raio
+    raio_zigue((0, 0.35, zc + 1.15), 1.1, "ffe646", rot=(0, 0, math.pi / 2), esc=1.0)
+    # nadadeiras e rabo
+    for lado in (-1, 1):
+        esfera((0.95 * lado, -0.1, zc - 0.35), (0.45, 0.22, 0.1), azul_esc, rot=(0, 0.5 * lado, 0))
+    cone((0, 1.6, zc + 0.15), 0.45, 0.0, 0.8, azul_esc, rot=(-math.pi / 2 + 0.4, 0, 0), sub=1, verts=4)
+    cone((0, 1.6, zc - 0.25), 0.35, 0.0, 0.6, azul_esc, rot=(-math.pi / 2 - 0.5, 0, 0), sub=1, verts=4)
+    # nuvem de tempestade embaixo (ele "nada" nela)
+    for (dx, dy, s) in [(-0.8, -0.2, 0.5), (0.0, -0.3, 0.6), (0.8, -0.1, 0.5), (-0.4, 0.6, 0.5), (0.45, 0.65, 0.55), (0, 1.3, 0.45)]:
+        esfera((dx, dy, 0.32), (s, s, s * 0.6), "6c7490", seg=16)
+    # raios descendo da nuvem
+    for i, (x, y) in enumerate([(-0.9, -0.6), (0.85, -0.5), (0.1, 1.5)]):
+        raio_grosso((x, y, 0.2), (x * 1.25, y - 0.2, -0.05), eletrico, raio=0.04, quebras=3, desvio=0.12, semente=10 + i)
+    # coroinha de faíscas
+    for i in range(6):
+        a = i / 6 * math.tau
+        estrela4((1.5 * math.cos(a), 0.1 + 1.6 * math.sin(a), zc + 0.9), 0.14, "fff3a0")
+
+
+def corujaurora():
+    """Mítica: coruja da noite polar com asas de aurora boreal e olhos de lua."""
+    roxo, roxo_cl, aur = "4b3a9c", "b9a8ff", ["5affb0", "4ad8ff", "c77dff", "ff7ad9"]
+    zc = 1.0
+    esfera((0, 0, zc), (0.92, 0.86, 1.0), roxo, papel="Corpo", seg=28)
+    esfera((0, -0.45, zc - 0.25), (0.62, 0.45, 0.62), roxo_cl, papel="Barriga")
+    # peninhas em V na barriga
+    for i in range(3):
+        for j in range(3 - i % 2):
+            esfera((-0.25 + j * 0.25 + 0.12 * (i % 2), -0.88, zc - 0.05 - i * 0.22), (0.08, 0.04, 0.06), "ffffff", sub=0, seg=10)
+    # disco do rosto + olhos de lua grandes
+    for lado in (-1, 1):
+        esfera((0.36 * lado, -0.7, zc + 0.35), (0.36, 0.1, 0.36), "e9e3ff")
+        esfera((0.36 * lado, -0.79, zc + 0.35), (0.26, 0.06, 0.26), "fff3a0", "Neon", papel="Olho")
+        esfera((0.36 * lado, -0.84, zc + 0.35), (0.15, 0.04, 0.15), ESCURO, papel="Iris")
+        esfera((0.31 * lado, -0.88, zc + 0.42), (0.05, 0.02, 0.05), "ffffff", "Neon", sub=0, seg=8)
+        # tufos de orelha com estrelinha
+        cone((0.55 * lado, 0.0, zc + 1.05), 0.2, 0.0, 0.5, roxo, rot=(0, 0.45 * lado, 0), verts=5, sub=1)
+        estrela4((0.72 * lado, 0.0, zc + 1.4), 0.16, "fff3a0")
+    cone((0, -0.92, zc + 0.12), 0.1, 0.0, 0.25, "ffb43a", rot=(math.pi, 0, 0), verts=8, sub=1)
+    # asas de aurora (faixas onduladas Neon em degradê)
+    for lado in (-1, 1):
+        for k, cor in enumerate(aur):
+            L = 1.5 - 0.15 * k
+            ang = math.radians(25 + k * 20)
+            x0, z0 = 0.8 * lado, zc + 0.5
+            cx, cz = x0 + lado * math.sin(ang) * L * 0.55, z0 + math.cos(ang) * L * 0.5 - 0.1
+            esfera((cx, 0.25 + 0.04 * k, cz), (0.18, 0.05, L * 0.58), cor, "Neon", rot=(0, lado * ang, 0), papel="Asa")
+    # pezinhos de garra amarela
+    for lado in (-1, 1):
+        for k in (-1, 0, 1):
+            esfera((0.35 * lado + 0.1 * k, -0.45, 0.06), (0.06, 0.18, 0.06), "ffb43a", sub=0, seg=10)
+    # meia-lua flutuando atrás
+    toro((0, 0.95, zc + 1.35), 0.42, 0.09, "fff3a0", "Neon", rot=(math.pi / 2, 0, 0))
+    esfera((0.18, 0.88, zc + 1.42), (0.38, 0.1, 0.38), roxo)
+
+
+def zeusquilo():
+    """Secreta: esquilo rei do trovão. Coroa de louros, barba de nuvem, raio gigante e rabo elétrico."""
+    marrom, creme, ouro, eletrico, branco = "c7773a", "ffe6c4", "ffc83a", "8ff0ff", "f4f8ff"
+    zc, topo = bicho(marrom, creme, "4ad8ff", humor="bravo", cor_pe="9a5526")
+    # orelhinhas com tufo
+    for lado in (-1, 1):
+        cone((0.5 * lado, 0.05, topo + 0.05), 0.22, 0.0, 0.5, marrom, rot=(0, 0.3 * lado, 0), verts=6, sub=1)
+        cone((0.55 * lado, 0.05, topo + 0.35), 0.08, 0.0, 0.25, "ffffff", rot=(0, 0.3 * lado, 0), verts=6, sub=1)
+    # coroa de louros dourada
+    for i in range(14):
+        a = -math.pi / 2 + (i - 6.5) / 14 * math.tau * 0.85
+        esfera((0.5 * math.cos(a), 0.05 + 0.5 * math.sin(a), topo - 0.06), (0.15, 0.07, 0.09), ouro, "Metal", rot=(0.5, 0, a + math.pi / 2), sub=1)
+    esfera((0, -0.47, topo + 0.02), (0.11, 0.06, 0.11), eletrico, "Neon", sub=0, seg=12)
+    # barba de nuvem branca
+    for (dx, dz, s) in [(-0.3, -0.62, 0.25), (0.0, -0.75, 0.3), (0.3, -0.62, 0.25), (-0.15, -0.95, 0.2), (0.15, -0.95, 0.2), (0, -1.1, 0.16)]:
+        esfera((dx * 0.9, -0.8, zc + dz + 0.05), (s * 0.85, s * 0.6, s * 0.85), branco)
+    # cinto dourado
+    toro((0, 0, zc - 0.55), 0.85, 0.07, ouro, "Metal")
+    # raio gigante na mão direita
+    raio_zigue((1.3, -0.35, zc + 0.55), 1.5, "ffe646", rot=(0, 0, -0.25), esc=1.0)
+    # rabão de esquilo enorme e felpudo, com eletricidade correndo
+    pts = [(0, 0.85, 0.55), (0.0, 1.3, 1.0), (0.0, 1.5, 1.65), (0.0, 1.35, 2.3), (0.0, 0.95, 2.6)]
+    for i, p in enumerate(pts):
+        r = 0.5 + 0.08 * min(i, 2) - 0.08 * max(i - 2, 0)
+        esfera(p, (r * 0.85, r, r), marrom if i % 2 == 0 else "e08a4a", seg=20)
+    esfera((0.0, 0.75, 2.45), (0.3, 0.3, 0.3), creme, seg=16)
+    for i in range(len(pts) - 1):
+        a, b = Vector(pts[i]), Vector(pts[i + 1])
+        raio_grosso(tuple(a + Vector((0.42, 0, 0))), tuple(b + Vector((0.4, 0, 0))), eletrico, raio=0.03, quebras=3, desvio=0.1, semente=20 + i)
+        raio_grosso(tuple(a + Vector((-0.42, 0, 0))), tuple(b + Vector((-0.4, 0, 0))), eletrico, raio=0.03, quebras=3, desvio=0.1, semente=30 + i)
+    # nuvenzinhas de trono sob os pés
+    for (dx, dy) in [(-0.6, -0.2), (0.6, -0.2), (0, 0.4)]:
+        esfera((dx, dy, 0.12), (0.45, 0.4, 0.2), branco, seg=16)
+
+
+def supernovaca():
+    """Secreta: vaca cósmica feita de galáxia, chifres de cristal e uma estrela explodindo atrás."""
+    noite, mancha, cristal, rosa, branco = "241a66", "3a2c9c", "8ff0ff", "ff7ad9", "f6f2ff"
+    zc, topo = bicho(branco, "ffd6ef", "6a3cff", rx=1.05, humor="sorrisao", cor_pe=noite)
+    # manchas de galáxia (roxo + azul) com estrelinhas
+    rng = random.Random(11)
+    manchas = [(-1.25, zc + 0.35, 0.42, noite), (1.35, zc - 0.05, 0.4, mancha), (2.5, zc + 0.35, 0.45, noite), (3.6, zc - 0.25, 0.38, mancha), (-0.6, zc + 0.75, 0.28, mancha)]
+    for (a, z, s, c) in manchas:
+        k = math.sqrt(max(1 - ((z - zc) / 0.9) ** 2, 0.2))
+        x, y = 1.03 * k * math.sin(a), -0.94 * k * math.cos(a)
+        esfera((x, y, z), (s, 0.1, s * 0.85), c, rot=(0, 0, a), sub=1)
+        for j in range(3):
+            esfera((x * 1.03 + rng.uniform(-0.12, 0.12) * math.cos(a), y * 1.03 + rng.uniform(-0.12, 0.12) * math.sin(a), z + rng.uniform(-0.2, 0.2)), (0.035, 0.035, 0.035), rng.choice(["ffffff", "8ff0ff", "fff3a0"]), "Neon", sub=0, seg=8)
+    # focinho rosa de vaca
+    esfera((0, -0.95, zc - 0.25), (0.45, 0.22, 0.28), "ff9ad8")
+    for lado in (-1, 1):
+        esfera((0.17 * lado, -1.15, zc - 0.22), (0.06, 0.03, 0.08), "c24a8a", sub=0, seg=10)
+        # orelhas
+        esfera((0.95 * lado, 0.0, topo - 0.35), (0.35, 0.12, 0.16), branco, rot=(0, -0.3 * lado, 0))
+        # chifres de cristal
+        cone((0.45 * lado, 0.0, topo + 0.25), 0.15, 0.0, 0.7, cristal, "Neon", rot=(0, 0.5 * lado, 0), verts=6, sub=0)
+    # sino de estrela no pescoço
+    toro((0, 0, zc - 0.55), 0.85, 0.07, rosa, "Neon")
+    estrela4((0, -0.95, zc - 0.75), 0.28, "fff3a0")
+    # estrela explodindo atrás (raios em leque)
+    for i in range(12):
+        b = i / 12 * math.tau
+        L = 0.9 if i % 2 else 1.4
+        r0 = 0.55
+        cone(((r0 + L * 0.5) * math.sin(b), 1.15, zc + 0.75 + (r0 + L * 0.5) * math.cos(b)), 0.16, 0.0, L, "ffe66b" if i % 2 else "ff9ad8", "Neon", rot=(0, b, 0), verts=4, sub=0)
+    esfera((0, 1.15, zc + 0.75), (0.5, 0.15, 0.5), "fff3a0", "Neon", sub=0, seg=16)
+    # anéis de energia girando em volta
+    toro((0, 0, zc + 0.1), 1.45, 0.05, cristal, "Neon", rot=(0.3, 0.15, 0), esc=(1, 1, 1))
+    toro((0, 0, zc + 0.1), 1.6, 0.04, rosa, "Neon", rot=(-0.25, -0.2, 0), esc=(1, 1, 1))
+    # rabo com pompom de estrela
+    barra((0, 0.9, zc - 0.2), (0.35, 1.3, zc - 0.6), 0.05, branco, verts=8)
+    estrela4((0.4, 1.35, zc - 0.7), 0.22, cristal)
+
+
 RARAS = [
     ("dragalaxia", dragalaxia), ("fenixicara", fenixicara), ("nuvemcornio", nuvemcornio),
     ("pinguivulcao", pinguivulcao), ("reimistureba", reimistureba), ("bugigangacosmica", bugigangacosmica),
     ("misturebasuprema", misturebasuprema), ("microleao", microleao), ("baleiastelo", baleiastelo),
     ("girafatrem", girafatrem), ("castelobo", castelobo), ("trovanguru", trovanguru), ("aquariorca", aquariorca),
     ("gatocoptero", gatocoptero), ("tartaplaneta", tartaplaneta), ("raposanterna", raposanterna),
+    ("pantufoca", pantufoca), ("baldinossauro", baldinossauro), ("skatexugo", skatexugo),
+    ("pandalampada", pandalampada), ("tomadragao", tomadragao), ("gorilava", gorilava),
+    ("tubarraio", tubarraio), ("corujaurora", corujaurora), ("zeusquilo", zeusquilo),
+    ("supernovaca", supernovaca),
 ]
 
 # ---------------- montar ----------------
@@ -781,7 +1115,9 @@ def material(cor, matl):
     return m
 
 
-lista = [r for r in RARAS if not SO or r[0] == SO]
+SOS = SO.split(",") if SO else None
+lista = [r for r in RARAS if not SOS or r[0] in SOS]
+UMA = SOS is not None and len(SOS) == 1
 for i, (rid, fn) in enumerate(lista):
     PECAS.clear()
     fn()
@@ -819,7 +1155,7 @@ for i, (rid, fn) in enumerate(lista):
         ob.name = f"{papel}__{cor}__{matl}"
         ob.data.name = ob.name
         ob.parent = pai
-    if MODO == "previa" and not SO:
+    if MODO == "previa" and not UMA:
         pai.location = ((i % 5) * 4.2 - 8.4, (i // 5) * 4.0, 0)
 
 if MODO == "exportar":
@@ -858,7 +1194,7 @@ else:
     l.rotation_euler = (math.radians(55), 0, 0)
     bpy.ops.mesh.primitive_plane_add(size=80)
     bpy.context.object.data.materials.append(material("3a3270", "SmoothPlastic"))
-    if SO:
+    if UMA:
         import os
 
         bpy.ops.object.camera_add(location=(-4.5, 4.8, 3.2) if os.environ.get("VISTA") == "costas" else (2.2, -6.5, 2.6))
